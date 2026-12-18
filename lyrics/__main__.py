@@ -105,7 +105,14 @@ def process(p, mode="run", online=False, c=C):
         [
             digest(root / "first_pass.json"),
             digest(root / "first_pass.state.json"),
-            params("retry_seconds", "retry_db", "padding"),
+            params(
+                "retry_seconds",
+                "retry_db",
+                "retry_padding",
+                "retry_relative_db",
+                "retry_percentile",
+                "padding",
+            ),
         ],
         lambda: recover(vocals, raw, c),
     )

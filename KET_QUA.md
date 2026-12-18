@@ -1,5 +1,7 @@
 # Kết quả chạy thử ngày 18/12/2026
 
+Các liên kết tới runs/ chỉ mở được trên máy đã xử lý nhạc. Tệp âm thanh và lời không được đóng gói trong Git.
+
 Máy Apple Silicon 16 GB, Demucs htdemucs, OpenAI Whisper medium trên CPU. Đây là phép đối chiếu với tệp LRC tìm được trên máy. Chưa có tập kiểm tra độc lập được người nghe duyệt.
 
 ## 7 Years
@@ -17,9 +19,9 @@ Máy Apple Silicon 16 GB, Demucs htdemucs, OpenAI Whisper medium trên CPU. Đâ
 
 ## Các kiểm tra khác
 
-- Túp Lều Lý Tưởng – AM Remix đã qua nhập và ghép lời. LRC chứa quảng bá. Chưa chạy nhận diện toàn bài này.
+- Túp Lều Lý Tưởng – AM Remix đã qua nhập và ghép lời. LRC chứa quảng bá. Kết quả chạy toàn bài được cập nhật ở lần 4.
 - MP4 thử 12 giây đi qua tiến trình ASR của ứng dụng, xuất được LRC và SRT. Đã thử căn hai câu với cả LRC và TXT. Chưa kiểm tra tương tác toàn bộ giao diện.
-- Sáu kiểm thử tự động đạt. Thử huấn luyện, tiếp tục checkpoint và nạp adapter bằng mô hình nhỏ khởi tạo ngẫu nhiên và dữ liệu giả trên CPU. Chưa huấn luyện dữ liệu thật, chưa chạy GPU. Không có bài nào tự động được duyệt vào manifest.
+- Sáu kiểm thử ban đầu đạt. Thử huấn luyện, tiếp tục checkpoint và nạp adapter bằng mô hình nhỏ khởi tạo ngẫu nhiên và dữ liệu giả trên CPU. Chưa huấn luyện dữ liệu thật, chưa chạy GPU. Không có bài nào tự động được duyệt vào manifest.
 
 Xem [danh sách cần cung cấp](CAN_CUNG_CAP.md) để chuẩn bị tập phát triển và kiểm tra.
 
@@ -36,3 +38,15 @@ Xem [danh sách cần cung cấp](CAN_CUNG_CAP.md) để chuẩn bị tập phá
 - Đã tạo trang duyệt cục bộ có chuyển nguồn nghe, sửa chữ, sửa mốc, thêm câu và xuất LRC. Đã thử logic xuất bằng JavaScript với 29 và 48 dòng. Chưa kiểm tra phát âm thanh trực tiếp trong trình duyệt.
 - Tìm kiếm thêm bằng tên bài đã bỏ hậu tố phối, giữ cờ phiên bản và nghệ sĩ thiếu. Tìm thấy lời một bản khác của Túp Lều Lý Tưởng trên LRCLIB. Không sử dụng mốc thời gian của bản đó làm nhãn.
 - 10 kiểm thử tự động đạt. Mục tiêu WER bằng 0 cần tập kiểm tra độc lập.
+
+## Cập nhật lần 4
+
+Đã xử lý toàn bộ Túp Lều Lý Tưởng – AM Remix dài 4 phút 58 giây. Khi thử riêng đoạn 18–32 giây, nhận diện từ bản phối tạo câu quảng bá. Tách giọng và chọn lại cửa sổ giúp khôi phục bốn câu hát bắt đầu từ giây 18,82. Lọc theo mức năng lượng tương đối của giọng cũng loại hai cụm ngắn nghi là lời ảo ở giây 100 và 224.
+
+Đối chiếu thô với LRC cũ, WER giảm từ 51,36% xuống 44,03%. Mốc đầu câu đạt ±0,5 giây tăng từ 28 lên 31 trong 50 câu. LRC cũ có quảng bá, nên chỉ dùng kết quả này để chẩn đoán. Đã ghép được 32 trong 43 câu đầu ra với lời tham khảo của bản thu khác. Mười một câu giữ lời nhận diện. Chưa xác nhận tính chính xác của lời ghép.
+
+- [Nghe và sửa Túp Lều Lý Tưởng](runs/741182b07e21dbc9/review-assisted.html)
+- [Nghe và sửa Liệu Rằng Người Đó](runs/e25e1eaa1d0aac36/review-assisted.html)
+- [Nghe và sửa 7 Years](runs/65062ee873030164/review-synced.html)
+
+Đã thêm bộ nhớ đệm theo câu khi chỉ một phần bản nhận diện thay đổi. 12 kiểm thử tự động đạt, gồm hai tình huống mới về đoạn nhạc nền và thử lại khi nhận ra câu quảng bá.

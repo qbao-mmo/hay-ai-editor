@@ -160,55 +160,81 @@ def recover(path, asr, c):
     gaps = zip(
         [0.0] + [r["end"] for r in rows], [r["start"] for r in rows] + [len(x) / 16000]
     )
+    # A loud remix can leave strong residual percussion in the vocal stem.
+    # Demand several seconds within the dynamic range of the singer.
+    full = x[: len(x) // 8000 * 8000].reshape(-1, 8000)
+    if not len(full):
+        return asr
+    power = np.mean(full**2, axis=1)
+    floor = max(
+        10 ** (c["retry_db"] / 10),
+        np.percentile(power, c["retry_percentile"])
+        * 10 ** (-c["retry_relative_db"] / 10),
+    )
     recovered = []
     for a, b in gaps:
         if b - a < c["retry_seconds"]:
             continue
         clip = x[round(a * 16000) : round(b * 16000)]
         frames = clip[: len(clip) // 8000 * 8000].reshape(-1, 8000)
-        active = np.flatnonzero(np.mean(frames**2, axis=1) > 10 ** (c["retry_db"] / 10))
+        active = np.flatnonzero(np.mean(frames**2, axis=1) > floor)
         if len(active) < c["retry_seconds"] * 2:
             continue
-        offset = max(a, a + active[0] * 0.5 - c["padding"])
-        stop = min(b, a + (active[-1] + 1) * 0.5 + c["padding"])
-        y = x[round(offset * 16000) : round(stop * 16000)]
-        result = configured(c).transcribe(
-            y,
-            language=asr["language"],
-            word_timestamps=True,
-            beam_size=c["beam"],
-            temperature=0.0,
-            fp16=False,
-            condition_on_previous_text=False,
-            no_speech_threshold=None,
-        )
-        for s in result["segments"]:
-            if not s["words"] or s["end"] <= s["start"]:
-                continue
-            if np.mean([w["probability"] for w in s["words"]]) < c["min_probability"]:
-                continue
-            if any(v in s["text"].casefold() for v in c["promo"]):
-                continue
-            words = [
-                dict(
-                    w,
-                    start=float(offset + w["start"]),
-                    end=float(min(stop, offset + w["end"])),
-                )
-                for w in s["words"]
-                if offset + w["start"] < stop
-            ]
-            if not words:
-                continue
-            recovered.append(
-                {
-                    "start": words[0]["start"],
-                    "end": words[-1]["end"],
-                    "words": words,
-                    "text": s["text"].strip(),
-                    "retry": True,
-                }
+        wide_start = max(a, a + active[0] * 0.5 - c["retry_padding"])
+        wide_end = min(b, a + (active[-1] + 1) * 0.5 + c["retry_padding"])
+        # Detect with a relative floor. Retry with tighter boundaries only
+        # if the first window failed to produce a usable segment.
+        loose = np.flatnonzero(np.mean(frames**2, axis=1) > 10 ** (c["retry_db"] / 10))
+        tight_start = max(a, a + loose[0] * 0.5 - c["padding"])
+        tight_end = min(b, a + (loose[-1] + 1) * 0.5 + c["padding"])
+        before = len(recovered)
+        for offset, stop, context_end in [
+            (wide_start, wide_end, np.ceil(wide_end)),
+            (tight_start, tight_end, tight_end),
+        ]:
+            y = x[round(offset * 16000) : round(context_end * 16000)]
+            result = configured(c).transcribe(
+                y,
+                language=asr["language"],
+                word_timestamps=True,
+                beam_size=c["beam"],
+                temperature=0.0,
+                fp16=False,
+                condition_on_previous_text=False,
+                no_speech_threshold=None,
             )
+            for s in result["segments"]:
+                if not s["words"] or s["end"] <= s["start"]:
+                    continue
+                if (
+                    np.mean([w["probability"] for w in s["words"]])
+                    < c["min_probability"]
+                ):
+                    continue
+                if any(v in s["text"].casefold() for v in c["promo"]):
+                    continue
+                words = [
+                    dict(
+                        w,
+                        start=float(offset + w["start"]),
+                        end=float(min(stop, offset + w["end"])),
+                    )
+                    for w in s["words"]
+                    if offset + w["start"] < stop
+                ]
+                if not words:
+                    continue
+                recovered.append(
+                    {
+                        "start": words[0]["start"],
+                        "end": words[-1]["end"],
+                        "words": words,
+                        "text": s["text"].strip(),
+                        "retry": True,
+                    }
+                )
+            if len(recovered) > before:
+                break
     return dict(asr, lines=sorted(rows + recovered, key=lambda r: r["start"]))
 
 

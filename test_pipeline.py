@@ -199,3 +199,40 @@ class Pipeline(unittest.TestCase):
         source = page(self.root, "synced", C).read_text()
         self.assertIn("Title &lt;demo&gt;", source)
         self.assertEqual(source.count("</script>"), 1)
+
+    def test_quiet_instrumental_is_not_retried(self):
+        import numpy as np
+
+        from lyrics.audio import recover
+
+        audio = np.array([[0.5] * 16000 * 9 + [0.04] * 16000 * 9])
+        data = {"language": "vi", "lines": [{"start": 0.0, "end": 9.0}]}
+        with (
+            patch("lyrics.audio.decode", return_value=audio),
+            patch("lyrics.audio.configured", side_effect=AssertionError),
+        ):
+            self.assertEqual(recover(None, data, C), data)
+
+    def test_fallback_after_promo(self):
+        import numpy as np
+
+        from lyrics.audio import recover
+
+        data = {"language": "vi", "lines": []}
+        row = {
+            "text": "xin",
+            "start": 0.2,
+            "end": 0.9,
+            "words": [{"word": "xin", "start": 0.2, "end": 0.9, "probability": 0.9}],
+        }
+        with (
+            patch("lyrics.audio.decode", return_value=np.ones((1, 16000 * 6))),
+            patch("lyrics.audio.configured") as model,
+        ):
+            model.return_value.transcribe.side_effect = [
+                {"segments": [dict(row, text="subscribe")]},
+                {"segments": [row]},
+            ]
+            results = recover(None, data, C)
+            self.assertEqual(results["lines"][0]["text"], "xin")
+            self.assertEqual(model.return_value.transcribe.call_count, 2)

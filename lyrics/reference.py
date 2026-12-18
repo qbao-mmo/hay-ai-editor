@@ -85,7 +85,6 @@ def refine(folder, reference, c):
     out = folder / "assisted"
     out.mkdir(exist_ok=True)
     result = match(asr["lines"], ref, c)
-    save(out / "review.json", result)
     identity = [digest(folder / f) for f in ("asr.json", "vocals.wav")] + [
         digest(reference),
         c["model"],
@@ -97,19 +96,54 @@ def refine(folder, reference, c):
     ]
     cache = out / "progress.json"
     state = read(cache) if cache.exists() else {}
-    rows = state.get("rows", []) if identity == state.get("identity") else []
-    for r in result[len(rows) :]:
+    # Word timing for an explicitly bounded line depends only on its own
+    # window, tokens, language and model. Never reuse a fallback recognition.
+    prior = state.get("identity", [])
+    language = state.get("language")
+
+    def key(line):
+        return line["start"], line["end"], line["text"]
+
+    reuse = {}
+    if prior[1:] == identity[1:] and (prior == identity or language == asr["language"]):
+        for old, aligned in zip(state.get("inputs", []), state.get("rows", [])):
+            if aligned.get("source") == "reference":
+                reuse[key(old)] = aligned
+    save(out / "review.json", result)
+    rows = []
+    for r in result:
         if r["source"] == "asr":
             rows.append(r)
         else:
             a, b = r["segments"]
             # Honor both ends of the accepted region, including the final chorus.
+            cached = reuse.get(key(r))
+            if cached:
+                rows.append(dict(r, words=cached["words"], end=cached["end"]))
+                continue
             timing = align(folder / "vocals.wav", [r], asr, c)
             if timing:
                 rows.append(dict(r, **timing[0]))
             else:
                 rows.append({"fallback": asr["lines"][a:b]})
-        save(cache, {"identity": identity, "rows": rows})
+        save(
+            cache,
+            {
+                "identity": identity,
+                "rows": rows,
+                "inputs": result,
+                "language": asr["language"],
+            },
+        )
+    save(
+        cache,
+        {
+            "identity": identity,
+            "rows": rows,
+            "inputs": result,
+            "language": asr["language"],
+        },
+    )
     final = [x for row in rows for x in row.get("fallback", [row])]
     save(out / "aligned.json", final)
     export(out, final)
