@@ -344,3 +344,18 @@ class Pipeline(unittest.TestCase):
         ):
             process(p, "infer", c=dict(self.c, language="en"))
             self.assertEqual(asr.call_args.args[1]["language"], "en")
+
+    def test_holdout_folder(self):
+        from lyrics.holdout import prepare
+
+        vi = self.root / "vi"
+        vi.mkdir()
+        silence(vi / "Bài hát.wav")
+        with self.assertRaisesRegex(ValueError, "Thiếu lời"):
+            prepare(self.root, C)
+        (vi / "Bài hát.txt").write_text("Một câu")
+        (vi / "Bài hát.lrc").write_text("[00:00.10]Một câu")
+        self.assertEqual(prepare(self.root, C), 1)
+        row = read(self.root / "test.jsonl")
+        self.assertEqual(row["reference"], "vi/Bài hát.lrc")
+        self.assertEqual(row["language"], "vi")

@@ -72,3 +72,7 @@ Nhận diện tự động tổng hợp xác suất từ tối đa ba đoạn gi
 | Túp Lều Lý Tưởng | 150, 15, 180 | vi |
 
 16 kiểm thử tự động đạt. Kết quả trên đo ngôn ngữ, không đo độ chính xác phiên âm. Vẫn cần bài độc lập đã duyệt trước khi kết luận về mục tiêu đúng 100% lời.
+
+## Cập nhật lần 8
+
+Đã khởi tạo cửa sổ chính từ bản clone của gói Git bằng Qt offscreen trên Mac, kích thước 1500 × 940. Đã tạo công cụ nhập danh sách kiểm tra Việt và Anh, kiểm tra thiếu lời, bản ghi trùng và LRC thiếu mốc. 17 kiểm thử đạt. Dữ liệu bổ sung chưa nằm trong bộ kiểm tra độc lập.

@@ -12,3 +12,9 @@ Số lượng trên là đề xuất khởi đầu. Không có số bài cố đ
 Mỗi bài đặt hai tệp cùng tên, ví dụ `Ca sĩ - Tên bài (FG Remix).wav` và `Ca sĩ - Tên bài (FG Remix).lrc`. Dùng MP4 hoặc MP3 cũng được. Ưu tiên LRC UTF-8 đã nghe kiểm tra. TXT mỗi câu một dòng cũng dùng được để căn lời. Ghi đủ các đoạn lặp, giữ dấu tiếng Việt, bỏ nhãn điệp khúc, quảng bá, hợp âm và dòng hướng dẫn. Nếu có giọng tách riêng, gửi thêm kèm bản phối. Ghi rõ tiếng Việt, tiếng Anh hoặc song ngữ và bản nào được phép dùng huấn luyện.
 
 Để đo thời gian, cần mốc đầu câu do người nghe xác nhận. Để đo nhận diện, cần lời độc lập với đầu ra của mô hình. Không dùng bản xuất tự động chưa duyệt làm đáp án.
+
+## Thư mục tiếp nhận trên máy
+
+- Đợt kiểm tra đầu tiên đặt 5 bài Việt vào `NHAC BO SUNG/Kiem tra/vi` và 5 bài Anh vào `NHAC BO SUNG/Kiem tra/en`. Mỗi bài cần một tệp âm thanh hoặc video và một tệp LRC hoặc TXT có cùng tên gốc.
+- Nhạc được phép huấn luyện đặt riêng trong `NHAC BO SUNG/Huan luyen/vi` hoặc `NHAC BO SUNG/Huan luyen/en`. Không dùng bài kiểm tra hoặc bản phối khác của cùng bài để huấn luyện.
+- Dữ liệu này được loại khỏi Git. Không cần cung cấp đồng thời cả video và audio.
