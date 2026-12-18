@@ -1,0 +1,8 @@
+# OPTIONAL ONLY: do not install for procedural artwork or normal HAY Auto Editor.
+# Use a Python environment compatible with your local Apple Silicon torch and MLX setup.
+# llama-cpp-python>=0.3  # For GGUF concept reasoning (build/install may need Xcode tools)
+# torch>=2.3
+# diffusers>=0.32
+# transformers>=4.45
+# accelerate>=1.0
+# safetensors>=0.4

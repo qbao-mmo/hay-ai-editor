@@ -14,15 +14,14 @@ python -m unittest -v test_pipeline
 python -m lyrics infer "/path/to/song.mp4" --language vi
 ```
 
-Kho công khai không chứa ứng dụng gốc, tệp riêng, mô hình hoặc kết quả có lời bài hát. Để bật GUI trên Mac đã cài bản 3.36, chỉ thực hiện trên bản sao mới chưa chỉnh sửa, từ thư mục vừa clone.
+Thư mục editor/ chứa mã nguồn giao diện HAY AI Editor 3.36 cùng bộ nhận diện mới. Từ bản clone sạch trên Mac, cài thêm thư viện giao diện rồi khởi chạy.
 
 ```sh
-mkdir -p versions
-ditto "/Applications/HAY AI Editor.app" "versions/HAY AI Editor.app"
-cp -R "versions/HAY AI Editor.app/Contents/Resources/editor" editor
-patch -d editor -p1 < integration/editor.patch
-cp integration/vocal_bridge.py editor/haybros/
+python -m pip install -r editor/requirements.txt -r editor/requirements-ai.txt
+./HAY\ Editor\ Vocals.command
 ```
+
+Nếu đã có bản sao ứng dụng trong versions/, trình khởi chạy ưu tiên Python đi kèm ứng dụng. Nếu thiếu, chương trình dùng .venv. Git không lưu bộ cài, tệp riêng, trọng số hoặc lời bài hát. Không cần áp dụng bản vá thủ công.
 
 ## Bản cục bộ
 

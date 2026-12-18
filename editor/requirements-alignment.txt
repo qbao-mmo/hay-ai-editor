@@ -1,0 +1,8 @@
+# Optional known-text alignment on bundled CPython 3.12 / Apple Silicon.
+# stable-ts upstream archived May 2026; explicit reviewed integration version.
+stable-ts==2.19.1
+openai-whisper==20250625
+torch==2.5.1
+torchaudio==2.5.1
+
+numpy==1.26.4

@@ -6,7 +6,6 @@ __pycache__/
 *.pt
 .DS_Store
 .ruff_cache/
-editor/
 *.mp3
 *.wav
 *.mp4
