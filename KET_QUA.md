@@ -60,3 +60,15 @@ Xem [danh sách cần cung cấp](CAN_CUNG_CAP.md) để chuẩn bị tập phá
 ## Cập nhật lần 6
 
 Bản Git đã bổ sung 58 tệp của Editor 3.36, gồm mã nguồn giao diện, bộ tích hợp nhận diện, cấu hình và tài nguyên đi kèm. Trình khởi chạy Mac có thể dùng môi trường Python dự án khi thiếu bộ cài cục bộ. Không đóng gói thư mục môi trường chạy, hồ sơ người dùng, âm thanh, lời bài hát hay trọng số. Đã kiểm tra biên dịch mã Python và cú pháp trình khởi chạy. Bản thử trên máy dùng Python đi kèm ứng dụng. Chưa kiểm tra GUI trên một máy Mac mới.
+
+## Cập nhật lần 7
+
+Nhận diện tự động tổng hợp xác suất từ tối đa ba đoạn giọng không chồng nhau. Tên tiếng Việt đóng vai trò gợi ý để tránh ép sai ngôn ngữ khi tên tệp khác tiếng hát. Whisper medium chọn đúng ngôn ngữ ở 9/9 đoạn trên 3 bài thử. Các mốc tính theo giây từ đầu bản thu.
+
+| Bài | Mốc lấy mẫu | Kết quả |
+|---|---|---|
+| 7 Years | 165, 90, 60 | en |
+| Liệu Rằng Người Đó | 105, 75, 45 | vi |
+| Túp Lều Lý Tưởng | 150, 15, 180 | vi |
+
+16 kiểm thử tự động đạt. Kết quả trên đo ngôn ngữ, không đo độ chính xác phiên âm. Vẫn cần bài độc lập đã duyệt trước khi kết luận về mục tiêu đúng 100% lời.

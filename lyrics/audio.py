@@ -97,6 +97,61 @@ def configured(c):
     return backbone(c["model"], c["device"], path, digest(Path(path)) if path else "")
 
 
+def language_vote(samples, hint, c):
+    if not samples:
+        return {"language": hint, "windows": []}
+    scores = {k: sum(p.get(k, 0.0) for p in samples) / len(samples) for k in samples[0]}
+    if hint in scores:
+        scores[hint] += c["language_hint_weight"]
+    return {
+        "language": max(scores, key=scores.get),
+        "windows": [
+            dict(sorted(p.items(), key=lambda item: -item[1])[:3]) for p in samples
+        ],
+    }
+
+
+def detect_song_language(path, hint, c):
+    if c["model"].endswith(".en"):
+        return {"language": "en", "windows": []}
+    x = decode(path, 16000, 1)[0]
+    width = 30 * 16000
+    candidates = sorted(
+        (
+            (float(np.sum(x[i : i + width] ** 2)), i)
+            for i in range(0, len(x), width // 2)
+        ),
+        reverse=True,
+    )
+    starts = []
+    samples = []
+    for energy, i in candidates:
+        if energy <= 0 or energy < candidates[0][0] * 10 ** (
+            -c["language_dynamic_range_db"] / 10
+        ):
+            break
+        if any(abs(i - j) < width for j in starts):
+            continue
+        if energy / min(width, len(x) - i) < 10 ** (c["min_db"] / 10):
+            continue
+        import torch
+        import whisper
+
+        torch.set_num_threads(c["threads"])
+        model = configured(c)
+        mel = whisper.log_mel_spectrogram(
+            whisper.pad_or_trim(x[i : i + width]), n_mels=model.dims.n_mels
+        )
+        _, probs = model.detect_language(mel.to(model.device))
+        starts.append(i)
+        samples.append(probs)
+        if len(samples) >= c["language_windows"]:
+            break
+    return dict(
+        language_vote(samples, hint, c), starts=[i / 16000 for i in starts], hint=hint
+    )
+
+
 def transcribe(path, c):
     import torch
 
@@ -104,18 +159,6 @@ def transcribe(path, c):
     x = decode(path, 16000, 1)[0]
     m = configured(c)
     language = c["language"]
-    if language == "auto" and c["active_language_window"] and m.is_multilingual:
-        import whisper
-
-        # Prefer a vocal passage over an instrumental intro for language detection.
-        width = whisper.audio.N_SAMPLES
-        windows = [x[i : i + width] for i in range(0, len(x), width // 2)]
-        sample = max(windows, key=lambda y: float(np.sum(y**2)))
-        mel = whisper.log_mel_spectrogram(
-            whisper.pad_or_trim(sample), n_mels=m.dims.n_mels
-        )
-        _, probs = m.detect_language(mel.to(m.device))
-        language = max(probs, key=probs.get)
     result = m.transcribe(
         x,
         language=None if language == "auto" else language,

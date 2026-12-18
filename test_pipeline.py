@@ -313,3 +313,34 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(summary["exact_songs"], 1)
         self.assertFalse(summary["all_words_correct"])
         self.assertNotIn("line_hits", summary)
+
+    def test_language_consensus(self):
+        from lyrics.audio import language_vote
+
+        # A single high-energy intro should not dictate the rest of a song.
+        windows = [
+            {"en": 0.99, "vi": 0.01},
+            {"en": 0.05, "vi": 0.95},
+            {"en": 0.02, "vi": 0.98},
+        ]
+        self.assertEqual(language_vote(windows, "auto", C)["language"], "vi")
+        self.assertEqual(language_vote([windows[0]], "vi", C)["language"], "en")
+        self.assertEqual(
+            language_vote([{"vi": 0.48, "en": 0.52}], "vi", C)["language"], "vi"
+        )
+
+    def test_explicit_language_skips_detection(self):
+        p = self.root / "track.wav"
+        silence(p)
+        with (
+            patch(
+                "lyrics.__main__.isolate", side_effect=lambda _p, tmp, _c: silence(tmp)
+            ),
+            patch("lyrics.__main__.detect_song_language", side_effect=AssertionError),
+            patch(
+                "lyrics.__main__.transcribe",
+                return_value={"language": "en", "lines": []},
+            ) as asr,
+        ):
+            process(p, "infer", c=dict(self.c, language="en"))
+            self.assertEqual(asr.call_args.args[1]["language"], "en")

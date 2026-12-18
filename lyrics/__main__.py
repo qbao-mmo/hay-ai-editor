@@ -4,7 +4,7 @@ import sys
 import time
 import traceback
 
-from .audio import isolate, recover, transcribe, trim_silent_words
+from .audio import detect_song_language, isolate, recover, transcribe, trim_silent_words
 from .common import C, Path, digest, json, read, save
 from .ingest import discover, eligible, ingest, select_language
 from .sync import align, evaluate, export, reflow
@@ -74,13 +74,33 @@ def process(p, mode="run", online=False, c=C):
             (root / "pair.state.json").unlink()
         if mode == "pair":
             return root
-    c = dict(c, language=select_language(meta, c))
+    hint = select_language(meta, c)
     vocals = stage(
         "separation",
         [key, c["separator"]],
         lambda tmp: isolate(p, tmp, c),
         "vocals.wav",
     )
+    language = hint
+    if c["language"] == "auto" and c["active_language_window"]:
+        evidence = stage(
+            "language",
+            [
+                digest(vocals),
+                hint,
+                params(
+                    "model",
+                    "language_windows",
+                    "language_dynamic_range_db",
+                    "language_hint_weight",
+                    "min_db",
+                ),
+                digest(Path(c["adapter"])) if c["adapter"] else "",
+            ],
+            lambda: detect_song_language(vocals, hint, c),
+        )
+        language = evidence["language"]
+    c = dict(c, language=language)
     raw = stage(
         "first_pass",
         [
