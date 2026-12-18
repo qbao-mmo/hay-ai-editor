@@ -178,3 +178,24 @@ class Pipeline(unittest.TestCase):
             new = trim_silent_words("unused", data, C)
         self.assertAlmostEqual(new["lines"][0]["start"], 0.5 - C["timing"]["preroll"])
         self.assertEqual(data["lines"][0]["start"], 0)
+
+    def test_variant_lookup(self):
+        from lyrics.ingest import base_title
+
+        self.assertEqual(base_title("Túp Lều Lý Tưởng - AM Remix"), "Túp Lều Lý Tưởng")
+        self.assertEqual(
+            identity("Artist - Song (FG Remix)", {}), ("Artist", "Song (FG Remix)")
+        )
+        self.assertEqual(identity("Song - AM Remix", {}), ("", "Song - AM Remix"))
+
+    def test_review_html(self):
+        from lyrics.review import build as page
+
+        save(self.root / "metadata.json", {"title": "Title <demo>"})
+        save(
+            self.root / "aligned.json",
+            [{"start": 1, "end": 2, "text": "a </script> b"}],
+        )
+        source = page(self.root, "synced", C).read_text()
+        self.assertIn("Title &lt;demo&gt;", source)
+        self.assertEqual(source.count("</script>"), 1)

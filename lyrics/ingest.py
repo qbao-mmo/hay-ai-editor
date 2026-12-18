@@ -21,6 +21,17 @@ variant = re.compile(
 )
 
 
+def base_title(title):
+    """Only broaden the search. Keep the recording variant for validation."""
+    version = variant.search(title)
+    if not version:
+        return title
+    prefix = title[: version.start()].rstrip()
+    if version.group().lower() == "remix":
+        prefix = re.sub(r"(?:^|(?<=\s)|(?<=[(\[]))[A-Z0-9]{2,3}$", "", prefix).rstrip()
+    return prefix.rstrip("[( -–—|") or title
+
+
 def identity(name, tags):
     tags = {k.lower(): v for k, v in tags.items()}
     raw = unicodedata.normalize("NFC", name.replace("_", " "))
@@ -30,7 +41,9 @@ def identity(name, tags):
         raw,
     )
     parts = re.split(r"\s+[-–—|]\s+", raw.strip(), maxsplit=1)
-    if len(parts) == 2 and not variant.search(parts[1]):
+    if len(parts) == 2 and (
+        not variant.search(parts[1]) or base_title(parts[1]) != parts[1]
+    ):
         artist, title = parts
     else:
         artist, title = "", raw
@@ -112,7 +125,9 @@ def parse(text):
 
 
 def score(meta, item, c):
-    sim = lambda a, b: SequenceMatcher(None, norm(a), norm(b)).ratio() if a and b else 0
+    def sim(a, b):
+        return SequenceMatcher(None, norm(a), norm(b)).ratio() if a and b else 0
+
     delta = abs((item.get("duration") or 0) - meta["duration"])
     value = (
         0.5 * sim(meta["title"], item.get("trackName"))
@@ -122,6 +137,8 @@ def score(meta, item, c):
     flags = []
     if delta > c["duration_error"]:
         flags.append("duration")
+    if not meta["artist"]:
+        flags.append("unknown artist")
     if value < c["match"]:
         flags.append("metadata")
     if variant.search(item.get("trackName") or ""):
@@ -163,10 +180,14 @@ def discover(p, meta, c, online):
                 )
     errors = []
     if online and not any(not o[-1] and o[1] for o in options):
-        for params in [
+        queries = [
             {"track_name": meta["title"], "artist_name": meta["artist"]},
             {"q": meta["title"]},
-        ]:
+        ]
+        base = base_title(meta["title"])
+        if base != meta["title"]:
+            queries.append({"q": base})
+        for params in queries:
             try:
                 url = (
                     c["endpoint"]
@@ -189,6 +210,9 @@ def discover(p, meta, c, online):
                     if not lines:
                         continue
                     value, issues = score(meta, item, c)
+                    if params.get("q") == base and base != meta["title"]:
+                        value, _ = score(dict(meta, title=base), item, c)
+                        issues.append("alternate recording")
                     issues += validate(lines)
                     options.append(
                         (

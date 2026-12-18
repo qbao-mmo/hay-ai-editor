@@ -1,0 +1,55 @@
+<!doctype html><html lang="vi"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nghe và sửa lời · TITLE_HERE</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:0 16px 64px;max-width:1024px;font:16px system-ui;background:#f3f5f7;color:#132836}
+header{position:sticky;top:0;background:#f3f5f7;padding:18px 0 10px;border-bottom:1px solid #abc}
+h1{font-size:22px;margin:0 0 12px}audio{width:100%;height:40px}
+nav,article,footer{display:flex;gap:8px;align-items:center;flex-wrap:wrap}nav{margin-top:8px}
+button,input,select,textarea{font:inherit;padding:8px;border:1px solid #c5cdd4;background:white;border-radius:6px;color:inherit}
+button{cursor:pointer;font-size:14px}button:hover{background:#daeaf0}#download{background:#00665e;color:white;margin-left:auto}
+article{background:white;border-radius:10px;padding:12px;margin:10px 0}article.active{outline:2px solid #00877a}
+article input{width:95px}textarea{flex:1;min-width:220px;height:62px}small{color:#476070;font-size:13px}footer{width:100%}footer button{font-size:12px;padding:5px}p{margin:8px 0}label{font-size:13px}
+</style>
+<header><h1>TITLE_HERE</h1><audio id="player" controls src="mix.wav"></audio>
+<nav><select id="track" aria-label="Bản nghe"><option value="mix.wav">Bản phối</option><option value="vocals.wav">Giọng tách</option></select>
+<button id="all">Nghe tiếp</button><button id="download">Lưu LRC</button></nav>
+<small id="status">Mốc tính bằng giây. Sửa xong hãy lưu trước khi đóng trang.</small></header>
+<p>Nghe từng câu, đối chiếu với bản phối rồi sửa chữ và thời điểm bắt đầu. Tệp tải về chỉ gồm các câu còn nội dung.</p>
+<main></main>
+<script>
+const rows=DATA_HERE;
+const $=id=>document.getElementById(id),audio=$('player'),list=document.querySelector('main');
+let until=Infinity;
+const labels={reference:'Lời tham khảo',asr:'Chưa khớp',blind:'Nhận diện',synced:'Lời đồng bộ'};
+function button(parent,text,fn){const b=document.createElement('button');b.textContent=text;b.onclick=fn;parent.append(b)}
+function render(){
+ list.replaceChildren();
+ rows.forEach((r,i)=>{
+ const box=document.createElement('article');list.append(box);
+ button(box,'▶ '+(i+1),()=>{until=Math.min(rows[i+1]?.start??Infinity,r.end+.15);audio.currentTime=r.start;audio.play()});
+ const start=document.createElement('input');start.type='number';start.step='.01';start.min='0';start.value=r.start.toFixed(2);start.ariaLabel='Giây bắt đầu câu '+(i+1);
+ start.oninput=()=>{r.start=start.valueAsNumber};box.append(start);
+ const text=document.createElement('textarea');text.value=r.text;text.ariaLabel='Câu '+(i+1);text.oninput=()=>r.text=text.value;box.append(text);
+ const sub=document.createElement('footer');box.append(sub);
+ button(sub,'Lấy mốc đang nghe',()=>{r.start=audio.currentTime;start.value=r.start.toFixed(2)});
+ button(sub,'+ Câu sau',()=>{const end=rows[i+1]?.start??audio.duration;const t=audio.currentTime>r.start&&audio.currentTime<end?audio.currentTime:(r.start+end)/2;rows.splice(i+1,0,{start:t,end,text:'',source:'asr'});render()});
+ const note=document.createElement('small');note.textContent=(labels[r.source]||'')+(r.original?' · ASR gốc — '+r.original:'');sub.append(note);
+ });
+}
+audio.ontimeupdate=()=>{if(audio.currentTime>=until){audio.pause();until=Infinity}
+ const index=rows.findLastIndex(r=>r.start<=audio.currentTime);Array.from(list.children).forEach((el,i)=>el.classList.toggle('active',i===index))};
+$('all').onclick=()=>{until=Infinity;audio.play()};
+$('track').onchange=e=>{const at=audio.currentTime;audio.src=e.target.value;audio.onloadedmetadata=()=>{audio.currentTime=at}};
+$('download').onclick=()=>{
+ let last=-1;const lines=[];const pad=n=>String(n).padStart(2,'0');
+ for(const [i,r] of rows.entries()){
+ const t=Math.round(r.start*100),s=r.text.trim().replace(/\s+/g,' ');if(!s)continue;
+ if(!Number.isFinite(t)||t<=last||t>=audio.duration*100){$('status').textContent='Kiểm tra mốc câu '+(i+1);return}
+ last=t;lines.push('['+pad(Math.floor(t/6000))+':'+pad(Math.floor(t/100)%60)+'.'+pad(t%100)+']'+s)
+ }
+ if(!lines.length)return;
+ const a=document.createElement('a');a.download='reviewed.lrc';a.href=URL.createObjectURL(new Blob([lines.join('\n')+'\n'],{type:'text/plain;charset=utf-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+render();
+</script></html>

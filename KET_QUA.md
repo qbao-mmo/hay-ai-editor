@@ -29,3 +29,10 @@ Xem [danh sách cần cung cấp](CAN_CUNG_CAP.md) để chuẩn bị tập phá
 - Đã thêm kiểm tra khoảng lặng đầu từ bằng năng lượng giọng. Trên cùng LRC thử nghiệm của 7 Years, số mốc đầu câu đạt ±0,5 giây tăng từ 30 lên 31 trong 48 câu (64,58%). WER không đổi. Đây là dữ liệu phát triển.
 - Đã bổ sung ghép lời cho bản phối khác, lưu riêng kết quả hỗ trợ và kết quả nhận diện độc lập. Đã tìm được bản lời tham khảo cho Liệu Rằng Người Đó, cần xác nhận phần được sử dụng và đoạn lặp của bản FG.
 - 8 kiểm thử đạt, gồm giữ câu chưa khớp và điều chỉnh mốc đầu từ. Dữ liệu, lời bài hát và kết quả riêng chỉ được lưu ở máy.
+
+## Cập nhật lần 3
+
+- Đã ghép và căn từ cho 26 trong 29 câu đầu ra của Liệu Rằng Người Đó. Ba câu chưa khớp giữ bản nhận diện. Không có câu chồng thời gian. Số câu ghép được không phải độ chính xác.
+- Đã tạo trang duyệt cục bộ có chuyển nguồn nghe, sửa chữ, sửa mốc, thêm câu và xuất LRC. Đã thử logic xuất bằng JavaScript với 29 và 48 dòng. Chưa kiểm tra phát âm thanh trực tiếp trong trình duyệt.
+- Tìm kiếm thêm bằng tên bài đã bỏ hậu tố phối, giữ cờ phiên bản và nghệ sĩ thiếu. Tìm thấy lời một bản khác của Túp Lều Lý Tưởng trên LRCLIB. Không sử dụng mốc thời gian của bản đó làm nhãn.
+- 10 kiểm thử tự động đạt. Mục tiêu WER bằng 0 cần tập kiểm tra độc lập.
