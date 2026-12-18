@@ -1,0 +1,148 @@
+import tempfile
+import unittest
+import wave
+from pathlib import Path
+from unittest.mock import patch
+
+from lyrics.__main__ import process
+from lyrics.common import C, json, read, save
+from lyrics.dataset import approve, build
+from lyrics.ingest import eligible, identity, norm, parse, score
+from lyrics.sync import evaluate, export
+
+
+def silence(p):
+    with wave.open(str(p), "wb") as f:
+        f.setparams((1, 2, 16000, 0, "NONE", ""))
+        f.writeframes(bytes(32000))
+
+
+class Pipeline(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.c = dict(C, output=str(self.root / "runs"))
+
+    def test_names(self):
+        self.assertEqual(
+            identity("Artist - Song (Official Music Video)", {}), ("Artist", "Song")
+        )
+        self.assertEqual(norm("Đa\u0301!"), "đá")
+        p = self.root / "a.part.mp3"
+        p.write_bytes(b"1")
+        self.assertFalse(eligible(p, dict(C, stable_seconds=0)))
+        self.assertIn(
+            "duration",
+            score(
+                {"title": "A", "artist": "B", "duration": 10},
+                {"trackName": "A", "artistName": "B", "duration": 20},
+                C,
+            )[1],
+        )
+
+    def test_lrc(self):
+        rows = parse("[00:01.20]<00:01.20>Xin chào\n[00:02]Bạn")
+        hyp = [
+            {
+                "start": 1.2,
+                "end": 2,
+                "text": "Xin chào",
+                "words": [{"word": "Xin chào", "start": 1.2}],
+            }
+        ]
+        self.assertEqual(evaluate(rows, hyp, 0.5)["line_hits"], 0.5)
+        export(self.root, hyp)
+        self.assertIn("00:00:01,200", (self.root / "lyrics.srt").read_text())
+
+    def test_resume(self):
+        p = self.root / "a.wav"
+        silence(p)
+        side = p.with_suffix(".lrc")
+        side.write_text("[00:00]Xin chào")
+        d = process(p, "pair", c=self.c)
+        with patch("lyrics.__main__.ingest", side_effect=AssertionError):
+            process(p, "pair", c=self.c)
+        silence(d / "vocals.wav")
+        save(d / "aligned.json", [{"text": "Xin chào", "start": 0, "end": 0.8}])
+        save(d / "aligned.state.json", [])
+        save(d / "asr.json", {})
+        approve(d, "song", "vi", C)
+        build(d.parent, C)
+        self.assertEqual(
+            json.loads((d.parent / "manifest.jsonl").read_text())["text"], "xin chào"
+        )
+        side.write_text("[00:00]subscribe")
+        process(p, "pair", c=self.c)
+        build(d.parent, C)
+        self.assertFalse((d.parent / "manifest.jsonl").read_text())
+        with self.assertRaises(ValueError):
+            approve(d, "song", "vi", C)
+
+    def test_train(self):
+        import torch
+        from whisper.model import ModelDimensions, Whisper
+
+        from lyrics.train import restore, train
+
+        torch.set_num_threads(1)
+
+        def small(*a, **kw):
+            return Whisper(ModelDimensions(80, 1500, 8, 1, 1, 51865, 24, 8, 1, 1))
+
+        silence(self.root / "test.wav")
+        save(
+            self.root / "manifest.jsonl",
+            "".join(
+                json.dumps(
+                    {
+                        "group": s,
+                        "split": s,
+                        "text": "test",
+                        "language": "en",
+                        "audio": "test.wav",
+                    }
+                )
+                + "\n"
+                for s in ("train", "validation")
+            ),
+        )
+        with patch("whisper.load_model", small):
+            c = dict(
+                C, output=str(self.root), train=dict(C["train"], device="cpu", epochs=1)
+            )
+            train(c)
+            train(c)
+            restore(small(), self.root / "best.pt", C["model"])
+            self.assertEqual(len(read(self.root / "history.json")), 1)
+
+    def test_language_and_fallback(self):
+        from lyrics.ingest import discover, select_language
+
+        meta = {"name": "Người.wav", "title": "Người", "artist": "", "duration": 12}
+        self.assertEqual(select_language(meta, C), "vi")
+        self.assertEqual(select_language(meta, dict(C, language="en")), "en")
+        p = self.root / meta["name"]
+        p.with_suffix(".lrc").write_text("[00:00]Subscribe")
+        p.with_suffix(".txt").write_text("Người ơi")
+        self.assertEqual(discover(p, meta, C, False)["lines"][0]["text"], "Người ơi")
+
+    def test_blind_reuse(self):
+        p = self.root / "track.wav"
+        silence(p)
+        with (
+            patch(
+                "lyrics.__main__.isolate", side_effect=lambda _p, tmp, _c: silence(tmp)
+            ) as isolate,
+            patch(
+                "lyrics.__main__.transcribe",
+                return_value={"language": "vi", "lines": []},
+            ) as transcribe,
+        ):
+            d = process(p, "infer", c=self.c)
+            process(p, "infer", c=self.c)
+            process(p, "infer", c=dict(self.c, beam=3))
+            self.assertEqual(isolate.call_count, 1)
+            self.assertEqual(transcribe.call_count, 2)
+            self.assertEqual(read(d / "asr.json")["lines"], [])
+            self.assertEqual((d / "blind/lyrics.srt").read_text().strip(), "")

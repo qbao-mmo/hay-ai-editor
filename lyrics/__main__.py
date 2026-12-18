@@ -1,0 +1,214 @@
+import argparse
+import datetime
+import sys
+import time
+import traceback
+
+from .audio import isolate, recover, transcribe
+from .common import C, Path, digest, json, read, save
+from .ingest import discover, eligible, ingest, select_language
+from .sync import align, evaluate, export, reflow
+
+
+def process(p, mode="run", online=False, c=C):
+    key = digest(p)
+    root = Path(c["output"]).expanduser() / key[:16]
+    root.mkdir(exist_ok=True, parents=True)
+
+    def stage(name, inputs, compute, artifact=None):
+        state = root / (name + ".state.json")
+        out = root / (artifact or name + ".json")
+        signature = json.dumps(inputs, sort_keys=True)
+        if out.exists() and state.exists() and read(state) == inputs:
+            return out if artifact else read(out)
+        state.unlink(missing_ok=True)
+        if name in ("pair", "asr", "separation"):
+            (root / "aligned.state.json").unlink(missing_ok=True)
+            (root / "comparison.json").unlink(missing_ok=True)
+            for f in (root / "synced").glob("lyrics.*"):
+                f.unlink()
+            if name != "pair":
+                for f in (root / "blind").glob("lyrics.*"):
+                    f.unlink()
+        print(p.name, name, flush=True)
+        if artifact:
+            temp = root / ("part-" + artifact)
+            compute(temp)
+            temp.replace(out)
+        else:
+            save(out, compute())
+        save(state, signature)
+        return out if artifact else read(out)
+
+    def params(*names):
+        return {k: c[k] for k in names}
+
+    meta = stage(
+        "metadata",
+        [
+            key,
+            p.name,
+            (root / "mix.wav").exists() or not (root / "metadata.json").exists(),
+        ],
+        lambda: ingest(p, root),
+    )
+    if mode != "infer":
+        if not (root / "pair.state.json").exists():
+            (root / "aligned.state.json").unlink(missing_ok=True)
+        sides = [
+            digest(f)
+            for f in (p.with_suffix(".lrc"), p.with_suffix(".txt"))
+            if f.exists()
+        ]
+        pair = stage(
+            "pair",
+            [
+                meta,
+                sides,
+                online,
+                params("endpoint", "match", "duration_error", "promo"),
+            ],
+            lambda: discover(p, meta, c, online),
+        )
+        if pair["errors"] and not pair["source"]:
+            (root / "pair.state.json").unlink()
+        if mode == "pair":
+            return root
+    c = dict(c, language=select_language(meta, c))
+    vocals = stage(
+        "separation",
+        [key, c["separator"]],
+        lambda tmp: isolate(p, tmp, c),
+        "vocals.wav",
+    )
+    raw = stage(
+        "first_pass",
+        [
+            digest(vocals),
+            digest(Path(c["adapter"])) if c["adapter"] else "",
+            params(
+                "model",
+                "language",
+                "beam",
+                "min_db",
+                "min_probability",
+                "max_silence",
+                "promo",
+                "silence_gap",
+                "active_language_window",
+            ),
+        ],
+        lambda: transcribe(vocals, c),
+    )
+    asr = stage(
+        "asr",
+        [
+            digest(root / "first_pass.json"),
+            digest(root / "first_pass.state.json"),
+            params("retry_seconds", "retry_db", "padding"),
+        ],
+        lambda: recover(vocals, raw, c),
+    )
+    export(root / "blind", reflow(asr["lines"], c))
+    if mode == "infer":
+        return root
+    if not pair["lines"]:
+        (root / "aligned.state.json").unlink(missing_ok=True)
+    if pair["lines"]:
+        report = evaluate(pair["lines"], asr["lines"], c["tolerance"])
+        report["flags"] = pair["flags"].copy()
+        if 1 - report["wer"] < c["min_similarity"]:
+            report["flags"].append("text mismatch")
+        save(root / "comparison.json", report)
+        if not report["flags"] or mode == "align":
+            rows = stage(
+                "aligned",
+                [
+                    digest(root / "asr.json"),
+                    digest(root / "pair.json"),
+                    c["model"],
+                    c["chunk"],
+                    c["padding"],
+                    c["min_db"],
+                    digest(vocals),
+                    c["adapter"] and digest(Path(c["adapter"])),
+                    c["min_similarity"],
+                ],
+                lambda: align(vocals, pair["lines"], asr, c),
+            )
+            export(root / "synced", rows)
+        else:
+            (root / "aligned.state.json").unlink(missing_ok=True)
+    return root
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--group")
+    parser.add_argument("--language")
+    parser.add_argument(
+        "mode", choices=["approve", "pair", "infer", "run", "align", "watch", "dataset"]
+    )
+    parser.add_argument("paths", type=Path, nargs="*")
+    parser.add_argument("--model")
+    parser.add_argument("--online", action="store_true")
+    args = parser.parse_args()
+    root = Path(C["output"]).expanduser()
+    root.mkdir(exist_ok=True, parents=True)
+    if args.mode == "approve":
+        from .dataset import approve
+
+        if not args.group or not args.language or len(args.paths) != 1:
+            parser.error("Specify one reviewed run, --group and --language")
+        approve(args.paths[0], args.group, args.language, C)
+        return
+    if args.model:
+        C["model"] = args.model
+    if args.language:
+        C["language"] = args.language
+    if args.mode == "dataset":
+        from .dataset import build
+
+        return build(root, C)
+    seen = {}
+    while True:
+        failed = False
+        for source in args.paths or [Path(C["downloads"]).expanduser()]:
+            for p in sorted(source.iterdir()) if source.is_dir() else [source]:
+                if source.is_dir() and not eligible(p, C):
+                    continue
+                try:
+                    if args.mode == "watch":
+                        fingerprint = [
+                            (f.stat().st_mtime_ns, f.stat().st_size)
+                            for f in (p, p.with_suffix(".txt"), p.with_suffix(".lrc"))
+                            if f.exists()
+                        ]
+                        if seen.get(p) == fingerprint:
+                            continue
+                    out = process(p, args.mode, args.online)
+                    if args.mode == "watch" and (out / "pair.state.json").exists():
+                        seen[p] = fingerprint
+                    status = str(out)
+                except Exception as e:  # noqa: BLE001 - isolate failures by song
+                    failed = True
+                    traceback.print_exc()
+                    status = "ERROR " + str(e)
+                with (root / "events.jsonl").open("a") as log:
+                    print(
+                        json.dumps(
+                            {
+                                "time": datetime.datetime.now().isoformat(),
+                                "path": str(p),
+                                "status": status,
+                            }
+                        ),
+                        file=log,
+                    )
+        if args.mode != "watch":
+            return int(failed)
+        time.sleep(C["poll_seconds"])
+
+
+if __name__ == "__main__":
+    sys.exit(main())

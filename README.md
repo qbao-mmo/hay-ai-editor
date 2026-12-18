@@ -1,0 +1,77 @@
+# HAY AI Editor · bản thử nhận diện giọng hát
+
+[Báo cáo tiến độ](KET_QUA.md) · [Dữ liệu cần bổ sung](CAN_CUNG_CAP.md)
+
+## Cài từ Git
+
+Mã CLI chạy độc lập. Cần Python 3.12, FFmpeg và FFprobe.
+
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-mac.txt
+python -m unittest -v test_pipeline
+python -m lyrics infer "/path/to/song.mp4" --language vi
+```
+
+Kho công khai không chứa ứng dụng gốc, tệp riêng, mô hình hoặc kết quả có lời bài hát. Để bật GUI trên Mac đã cài bản 3.36, chỉ thực hiện trên bản sao mới chưa chỉnh sửa, từ thư mục vừa clone.
+
+```sh
+mkdir -p versions
+ditto "/Applications/HAY AI Editor.app" "versions/HAY AI Editor.app"
+cp -R "versions/HAY AI Editor.app/Contents/Resources/editor" editor
+patch -d editor -p1 < integration/editor.patch
+cp integration/vocal_bridge.py editor/haybros/
+```
+
+## Bản cục bộ
+
+Mở **HAY Editor Vocals.command** trong Finder. Chọn chức năng nhận diện lời, mô hình medium, chọn vi hoặc en nếu đã biết. Chọn small khi cần thử nhanh. Ứng dụng trong Applications vẫn giữ nguyên. Bản thử dùng mã nguồn trong editor/ và Python đi kèm bản sao HAY AI Editor 3.36. Đường nhận diện mới hoạt động khi chuyển giọng thành chữ với small, medium hoặc large-v3 và không nhập lời gốc. Các chế độ dịch, căn lời đã biết trong GUI và mô hình khác vẫn dùng chức năng cũ. Dùng lệnh align bên dưới cho bộ căn lời mới. Chưa thử thao tác trực tiếp trên toàn bộ giao diện.
+
+## Cấu trúc
+
+- versions/ có bản sao HAY AI Editor 3.36 và HAYBros Auto Editor 3.8. Các mục runtime là liên kết tới thư mục hỗ trợ của những bản cũ trên máy, không phải bộ cài. Không xóa nội dung bên trong liên kết. samples/ cũng chỉ liên kết đến tệp của bạn.
+- lyrics/ingest.py đọc tệp tải xong, lấy thẻ bằng FFprobe, chuẩn hóa âm thanh bằng FFmpeg và ghép lời. Tệp cùng tên hoặc LRCLIB cung cấp bản tham khảo. Điểm ghép đo độ khớp thông tin, không đo độ đúng của từng chữ.
+- lyrics/audio.py dùng Demucs trên bản phối stereo, đưa giọng mono 16 kHz sang Whisper. Chế độ auto dùng gợi ý chữ Việt đặc trưng trong tên bài, nếu thiếu sẽ nhận diện ngôn ngữ ở cửa sổ có năng lượng giọng lớn. Có thể tắt từng gợi ý trong config.toml.
+- lyrics/sync.py dùng từ khớp theo thứ tự để tìm vùng hát của TXT, rồi căn từ bằng attention và DTW của Whisper. LRC có sẵn dùng mốc đầu câu. Bỏ qua câu thiếu điểm tựa, quá dài hoặc quá nhỏ. So số câu aligned.json với pair.json trước khi duyệt.
+- runs/<mã nội dung>/ có mix.wav, vocals.wav, metadata.json, pair.json, asr.json, comparison.json, aligned.json tùy bước. blind/ chứa TXT, LRC câu, LRC từ và SRT nhận diện độc lập. synced/ dùng lời tham khảo. Mỗi bước lưu trạng thái sau khi thành công. Chạy lại lệnh để tiếp tục. Nhật ký nằm ở runs/events.jsonl. Tránh chạy hai tác vụ cho cùng bản ghi đồng thời.
+- config.toml tập trung đường dẫn, bộ lọc, ngưỡng, thiết bị và tham số đào tạo. Máy hiện tại có Python 3.12, FFmpeg, môi trường .venv cùng trọng số small và medium. Trên Mac mới tạo venv và cài requirements-mac.txt, cài riêng FFmpeg. Lần đầu tải trọng số cần mạng. Bản CLI có thể chạy độc lập với GUI.
+
+## Lệnh từ thư mục dự án
+
+```sh
+source .venv/bin/activate
+python -m lyrics pair samples
+python -m lyrics run "samples/Lukas Graham - 7 Years.mp3" --language en
+python -m lyrics infer "bai-moi.mp4" --language vi
+python -m lyrics align "Ca sĩ - Bài hát.wav" --language vi
+python -m lyrics watch --online
+```
+
+pair dừng sau ghép lời. infer chỉ dùng âm thanh và gợi ý ngôn ngữ. run chỉ căn bản tham khảo đủ điểm và không có cờ cảnh báo. align cho phép xem thử cặp bị cảnh báo. Không dùng bản đã căn để chấm khả năng nhận diện độc lập.
+
+watch quét cả tệp hiện có và tệp mới trong downloads. Đặt đường dẫn đúng thư mục tải Cốc Cốc nếu khác ~/Downloads. Dừng bằng Ctrl+C. Không đọc cookie. Với --online, chương trình có thể gửi tên bài và nghệ sĩ đến LRCLIB khi thiếu lời đồng bộ phù hợp. Chỉ bật cho thư mục nhạc muốn tra. Nếu nguồn lỗi, xem errors trong pair.json. Không có tiến trình theo dõi thường trực được cài thêm.
+
+## Duyệt, huấn luyện và kiểm tra độc lập
+
+Nghe và đối chiếu đủ từng câu, kể cả phần lặp. Sửa LRC cùng tên và chạy lại nếu sai. Dùng chung mã nhóm cho mọi bản phối cùng bài. Thay đường dẫn và mã ví dụ bằng bản đã duyệt.
+
+```sh
+python -m lyrics approve runs/MA_BAN_GHI --group bai-hat-01 --language vi
+python -m lyrics dataset
+python -m lyrics.train
+python -m lyrics.benchmark test.jsonl
+python -m unittest -v test_pipeline
+```
+
+dataset chỉ tạo chunks và manifest.jsonl cho cặp đã duyệt có chữ ký còn khớp. Chia train và validation theo hàm băm mã bài. Cần cả hai tập. Chạy lại dataset sau mỗi lần thay đổi nhãn. Chưa có bài thật nào được tự phê duyệt.
+
+Huấn luyện mặc định dùng một GPU CUDA. Chuyển mã, config.toml, runs/manifest.jsonl và các thư mục chunks giữ nguyên đường dẫn tương đối. Dùng PyTorch tương thích GPU trên máy đích, openai-whisper, RapidFuzz, numpy, certifi và FFmpeg. Mac có thể đặt train.device thành cpu để kiểm tra, sẽ chậm. LoRA chỉ học query và value của decoder. last.pt dùng tiếp tục theo epoch, best.pt chọn theo WER trung bình từng đoạn validation. history.json lưu WER và CER. Đặt adapter trong config.toml thành đường dẫn best.pt và giữ đúng mô hình gốc. Không dùng cùng thư mục checkpoint cho hai bộ dữ liệu khác nhau.
+
+Tệp test.jsonl gồm một đối tượng mỗi dòng, đường dẫn tính từ vị trí tệp. Ví dụ
+
+```json
+{"audio":"test/song.wav","reference":"test/song.lrc","group":"bai-giu-rieng-01","language":"vi"}
+```
+
+Dùng lời người nghe xác minh. Giữ manifest khi kiểm tra để phát hiện trùng nhóm. benchmark.json báo WER theo tổng từ, CER theo tổng ký tự sau chuẩn hóa bỏ khoảng trắng, và tỷ lệ mốc đầu câu trong ±0,5 giây. Mốc thiếu tính là trượt. Với tiếng Việt, đơn vị WER là tiếng tách bằng khoảng trắng. Mục tiêu là đúng 100% lời đã chuẩn hóa trên toàn bộ tập độc lập, tức WER bằng 0. Độ chính xác thời gian được báo cáo riêng. Không dùng kết quả của một bài hoặc đoạn thử để kết luận cho cả bộ.

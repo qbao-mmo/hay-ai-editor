@@ -1,0 +1,12 @@
+--- a/haybros/lyrics.py
++++ b/haybros/lyrics.py
+@@ -573,6 +573,9 @@
+     * Stronger beam search with word timestamps.
+     * Optional exact-lyrics alignment: AI supplies time, source TXT supplies words.
+     """
++    if os.environ.get("HAY_VOCALS") and not original and task=="transcribe" and model_size in ("small","medium","large-v3"):
++        from .vocal_bridge import run
++        return run(audio,output_base,model_size,normalize_language(language),formats,progress)
+     try:
+         from faster_whisper import WhisperModel
+     except ImportError as exc:

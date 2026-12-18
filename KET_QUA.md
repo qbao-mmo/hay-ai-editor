@@ -1,0 +1,24 @@
+# Kết quả chạy thử ngày 18/12/2026
+
+Máy Apple Silicon 16 GB, Demucs htdemucs, OpenAI Whisper medium trên CPU. Đây là phép đối chiếu với tệp LRC tìm được trên máy. Chưa có tập kiểm tra độc lập được người nghe duyệt.
+
+## 7 Years
+
+- Nhận diện toàn bài với đầu vào âm thanh, không cấp lời. Ngôn ngữ nhận được là en. 34 phép sửa trên 456 từ, WER 7,46%, CER 7,22%. Điểm 1 − WER là 92,54%.
+- 30 trong 48 mốc đầu câu lệch tối đa 0,5 giây. So từ đầu từng câu tham khảo với mốc từ ASR khớp tương ứng, kể cả khi ASR ngắt câu khác. Tỷ lệ đạt 62,5%.
+- Khi cung cấp LRC, bộ căn giữ đủ 48 câu, không có câu chồng thời gian. Vì mốc đầu câu đã được cung cấp, không tính bước này vào điểm nhận diện.
+- [Kết quả độc lập](runs/65062ee873030164/blind/lyrics.srt) · [Karaoke theo LRC](runs/65062ee873030164/synced/lyrics.words.lrc) · [Chỉ số](runs/65062ee873030164/comparison.json)
+
+## Liệu Rằng Người Đó – FG Remix
+
+Đoạn đầu dài thiếu giọng làm lần tự phát hiện đầu tiên chọn tiếng Anh. Chạy lại bằng vi, sau đó thêm gợi ý theo tên bài và phát hiện ngôn ngữ từ vùng giọng mạnh cho chế độ auto. Lần thử vi ban đầu có lời từ giây 75,50. Chạy lại riêng vùng có năng lượng giọng lớn đã bổ sung 6 đoạn từ giây 53,65. Vẫn nghe nhầm chữ. LRC có quảng bá và thiếu nội dung nên WER đối chiếu thô 116,95% không phản ánh độ chính xác thực tế. WER có thể lớn hơn 100% do phép chèn. Không đưa vào huấn luyện.
+
+[Bản nháp cần nghe lại](runs/e25e1eaa1d0aac36/blind/lyrics.srt) · [Cờ cảnh báo](runs/e25e1eaa1d0aac36/comparison.json)
+
+## Các kiểm tra khác
+
+- Túp Lều Lý Tưởng – AM Remix đã qua nhập và ghép lời. LRC chứa quảng bá. Chưa chạy nhận diện toàn bài này.
+- MP4 thử 12 giây đi qua tiến trình ASR của ứng dụng, xuất được LRC và SRT. Đã thử căn hai câu với cả LRC và TXT. Chưa kiểm tra tương tác toàn bộ giao diện.
+- Sáu kiểm thử tự động đạt. Thử huấn luyện, tiếp tục checkpoint và nạp adapter bằng mô hình nhỏ khởi tạo ngẫu nhiên và dữ liệu giả trên CPU. Chưa huấn luyện dữ liệu thật, chưa chạy GPU. Không có bài nào tự động được duyệt vào manifest.
+
+Xem [danh sách cần cung cấp](CAN_CUNG_CAP.md) để chuẩn bị tập phát triển và kiểm tra.
