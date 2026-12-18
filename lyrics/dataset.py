@@ -4,12 +4,13 @@ import wave
 
 from .common import digest, read, save
 from .ingest import norm
+from .provenance import pcm_id
 
 
 def signature(d):
     return [
         digest(d / name)
-        for name in ("pair.json", "asr.json", "vocals.wav", "aligned.json")
+        for name in ("pair.json", "asr.json", "vocals.wav", "aligned.json", "mix.wav")
     ]
 
 
@@ -41,6 +42,7 @@ def build(root, c):
         group = review["group"]
         ratio = int(hashlib.sha256(group.encode()).hexdigest()[:8], 16) / 2**32
         split = "validation" if ratio < c["train"]["validation"] else "train"
+        mix_pcm = pcm_id(d / "mix.wav")
         folder = d / "chunks"
         folder.mkdir(exist_ok=True)
         with wave.open(str(d / "vocals.wav")) as source:
@@ -48,19 +50,28 @@ def build(root, c):
             prev = 0
             for i, r in enumerate(read(d / "aligned.json")):
                 a, b = r["start"], r["end"]
-                if a < prev or not 0 < b - a <= min(c["chunk"], 30):
+                if (
+                    a < prev
+                    or not 0 < b - a <= min(c["chunk"], 30)
+                    or round(rate * b) > source.getnframes()
+                    or round(rate * a) >= round(rate * b)
+                ):
                     raise ValueError(f"Invalid timing {d}:{i}")
                 prev = b
                 dest = folder / f"{i:04}.wav"
                 source.setpos(round(rate * a))
-                with wave.open(str(dest), "wb") as out:
+                tmp = dest.with_suffix(".pending")
+                with wave.open(str(tmp), "wb") as out:
                     out.setparams(source.getparams())
                     out.writeframes(
                         source.readframes(round(rate * b) - round(rate * a))
                     )
+                tmp.replace(dest)
                 data.append(
                     {
                         "audio": str(dest.relative_to(root)),
+                        "mix_pcm": mix_pcm,
+                        "sha256": digest(dest),
                         "text": norm(r["text"]),
                         "language": review["language"],
                         "group": group,

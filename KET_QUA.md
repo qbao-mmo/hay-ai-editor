@@ -50,3 +50,9 @@ Xem [danh sách cần cung cấp](CAN_CUNG_CAP.md) để chuẩn bị tập phá
 - [Nghe và sửa 7 Years](runs/65062ee873030164/review-synced.html)
 
 Đã thêm bộ nhớ đệm theo câu khi chỉ một phần bản nhận diện thay đổi. 12 kiểm thử tự động đạt, gồm hai tình huống mới về đoạn nhạc nền và thử lại khi nhận ra câu quảng bá.
+
+## Cập nhật lần 5
+
+Đã tách thư mục đánh giá khỏi thư mục xử lý chính. Checkpoint LoRA mới giữ thông tin nhận dạng dữ liệu phát triển để phát hiện bài trùng ngay cả khi chuyển checkpoint sang máy không có manifest. Đã kiểm tra cả trường hợp hai tệp WAV khác byte nhưng chứa cùng âm thanh và trường hợp đoạn đã thay đổi sau khi xuất dữ liệu.
+
+14 kiểm thử tự động đạt. Đã chạy lại toàn bộ chuỗi xử lý bằng Whisper small trên MP4 thử 12 giây trong thư mục đánh giá mới. Cả 26 từ và 3 mốc đầu câu đều khớp trong dung sai 0,5 giây. Đoạn này lấy từ 7 Years đã dùng để phát triển. Kết quả kiểm tra kỹ thuật này không chứng minh độ chính xác 100% trên tập độc lập. Tập huấn luyện và tập kiểm tra độc lập vẫn chưa có cặp bài được duyệt.

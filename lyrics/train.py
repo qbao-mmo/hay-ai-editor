@@ -6,6 +6,7 @@ from torch import nn
 
 from .common import C, Path, digest, json, save
 from .ingest import norm
+from .provenance import membership
 from .sync import evaluate
 
 
@@ -54,6 +55,7 @@ def train(c):
         raise ValueError("Need reviewed songs in both splits")
     if {r["group"] for r in train} & {r["group"] for r in val}:
         raise ValueError("Group leakage")
+    development = membership(rows, root)
     m = whisper.load_model(c["model"], device=t["device"])
     params = attach(m, t["rank"])
     opt = torch.optim.AdamW(params.values(), lr=t["lr"])
@@ -61,7 +63,7 @@ def train(c):
     history = []
     best = float("inf")
     stale = 0
-    key = [digest(manifest), c["model"], t]
+    key = [digest(manifest), c["model"], t, development]
     if checkpoint.exists():
         state = torch.load(checkpoint, map_location="cpu", weights_only=True)
         if key != state["key"]:
@@ -140,6 +142,7 @@ def train(c):
         stale = 0 if improved else stale + 1
         best = min(best, metrics["wer"])
         state = {
+            "development": development,
             "model": c["model"],
             "rank": t["rank"],
             "weights": {k: v.detach().cpu() for k, v in params.items()},

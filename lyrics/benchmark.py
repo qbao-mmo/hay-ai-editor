@@ -5,6 +5,7 @@ import argparse
 from .__main__ import process
 from .common import C, Path, digest, json, read, save
 from .ingest import norm, parse
+from .provenance import group_id, membership, pcm_id
 from .sync import evaluate, tokens
 
 
@@ -16,14 +17,24 @@ def benchmark(index, c):
         return [json.loads(s) for s in path.read_text().splitlines() if s.strip()]
 
     previous = records(manifest) if manifest.exists() else []
-    groups = {norm(row["group"]) for row in previous}
-    known = {Path(row["audio"]).parts[0] for row in previous}
+    dev = membership(previous)
+    if c["adapter"]:
+        import torch
+
+        checkpoint = torch.load(c["adapter"], map_location="cpu", weights_only=True)
+        if not checkpoint.get("development"):
+            raise ValueError("Cannot verify test independence for this adapter")
+        for key in dev:
+            dev[key].extend(checkpoint["development"][key])
+        del checkpoint
+    known = set(dev["recordings"])
+    seen_pcm = set(dev["mix_pcm"]) | set(dev["chunks"])
     results = []
     for item in records(index):
         audio = index.parent / item["audio"]
         group = norm(item["group"])
         key = digest(audio)[:16]
-        if not group or group in groups or key in known:
+        if not group or group_id(group) in dev["groups"] or key in known:
             raise ValueError(f"Empty or overlapping recording/group: {group}")
         known.add(key)
         truth = parse(
@@ -32,8 +43,19 @@ def benchmark(index, c):
         if not truth:
             raise ValueError("Missing reference")
         folder = process(
-            audio, "infer", False, dict(c, language=item.get("language", "auto"))
+            audio,
+            "infer",
+            False,
+            dict(
+                c,
+                output=str(root / "evaluation"),
+                language=item.get("language", c["language"]),
+            ),
         )
+        fingerprint = pcm_id(folder / "mix.wav")
+        if fingerprint in seen_pcm:
+            raise ValueError("Duplicate audio in evaluation")
+        seen_pcm.add(fingerprint)
         hyp = read(folder / "timed.json")["lines"]
         record = evaluate(truth, hyp, c["tolerance"])
         record.update(
@@ -63,7 +85,10 @@ def benchmark(index, c):
             "summary": summary,
             "songs": results,
             "model": c["model"],
-            "adapter": c["adapter"],
+            "adapter": Path(c["adapter"]).name,
+            "adapter_sha256": digest(Path(c["adapter"])) if c["adapter"] else None,
+            "index_sha256": digest(index),
+            "tolerance_seconds": c["tolerance"],
         },
     )
     print(summary)

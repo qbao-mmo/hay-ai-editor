@@ -85,3 +85,9 @@ timed.json ghi mốc từ sau khi loại khoảng lặng dài ở đầu từ. a
 ## Nghe và duyệt trên máy
 
 Chạy `python -m lyrics.review runs/MA_BAN_GHI assisted` để tạo trang nghe lại trong cùng thư mục với mix.wav và vocals.wav. Thay assisted bằng blind hoặc synced để duyệt nguồn tương ứng. Mở tệp HTML trên máy, chọn bản phối hoặc giọng tách, phát từng câu, sửa lời và thời gian rồi chọn **Lưu LRC**. Đóng trang khi chưa tải tệp sẽ mất thay đổi. Trang không gửi dữ liệu ra mạng. Đặt LRC đã kiểm tra cùng tên với bản thu trong một thư mục riêng rồi chạy lại bước align. Không dùng các câu tự động ghép chưa được nghe kiểm tra để huấn luyện.
+
+## Kiểm tra dữ liệu trùng
+
+Khi tạo tập dữ liệu, chương trình ghi mã SHA-256 của từng đoạn WAV và dấu nhận dạng âm thanh PCM của bản phối. Khi huấn luyện, chương trình kiểm tra lại từng đoạn và từ chối âm thanh trùng giữa train và validation. Cả best.pt và last.pt đều lưu dấu nhận dạng nhóm bài, bản thu và đoạn đã dùng để huấn luyện hoặc chọn mô hình.
+
+Khi chấm, chương trình kết hợp danh sách trong checkpoint với manifest hiện có. Một adapter cũ thiếu danh sách vẫn có thể dùng để nhận diện nhưng không được tính điểm độc lập. Tệp trung gian của phép đo nằm riêng trong runs/evaluation/. Dữ liệu PCM trùng khớp sẽ bị phát hiện kể cả khi đã đổi tên hoặc sửa thông tin phụ. Cách này không đảm bảo phát hiện bản nén lại, dịch thời gian, cắt đoạn hay phối lại. Vẫn dùng chung mã nhóm cho tất cả bản ghi của một bài. Không có cách kiểm tra toàn bộ dữ liệu tiền huấn luyện của Whisper từ checkpoint cục bộ.

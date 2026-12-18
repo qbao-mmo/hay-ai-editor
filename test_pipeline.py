@@ -90,7 +90,11 @@ class Pipeline(unittest.TestCase):
         def small(*a, **kw):
             return Whisper(ModelDimensions(80, 1500, 8, 1, 1, 51865, 24, 8, 1, 1))
 
-        silence(self.root / "test.wav")
+        silence(self.root / "train.wav")
+        silence(self.root / "validation.wav")
+        with (self.root / "validation.wav").open("r+b") as f:
+            f.seek(-2, 2)
+            f.write(bytes([1, 0]))
         save(
             self.root / "manifest.jsonl",
             "".join(
@@ -100,7 +104,7 @@ class Pipeline(unittest.TestCase):
                         "split": s,
                         "text": "test",
                         "language": "en",
-                        "audio": "test.wav",
+                        "audio": s + ".wav",
                     }
                 )
                 + "\n"
@@ -115,6 +119,22 @@ class Pipeline(unittest.TestCase):
             train(c)
             restore(small(), self.root / "best.pt", C["model"])
             self.assertEqual(len(read(self.root / "history.json")), 1)
+            from lyrics.benchmark import benchmark
+
+            (self.root / "manifest.jsonl").unlink()
+            index = self.root / "holdout.jsonl"
+            save(
+                index,
+                json.dumps(
+                    {
+                        "group": "TRAIN",
+                        "audio": "validation.wav",
+                        "reference": "no-label.txt",
+                    }
+                ),
+            )
+            with self.assertRaisesRegex(ValueError, "overlapping recording"):
+                benchmark(index, dict(c, adapter=str(self.root / "best.pt")))
 
     def test_language_and_fallback(self):
         from lyrics.ingest import discover, select_language
@@ -236,3 +256,60 @@ class Pipeline(unittest.TestCase):
             results = recover(None, data, C)
             self.assertEqual(results["lines"][0]["text"], "xin")
             self.assertEqual(model.return_value.transcribe.call_count, 2)
+
+    def test_duplicate_pcm_and_modified_chunks(self):
+        from lyrics.common import digest
+        from lyrics.provenance import membership
+
+        for name in ["a", "b"]:
+            silence(self.root / (name + ".wav"))
+        with (self.root / "b.wav").open("ab") as f:
+            f.write(b"ignored trailer")
+        rows = [
+            {"audio": name + ".wav", "group": name, "split": split}
+            for name, split in [("a", "train"), ("b", "validation")]
+        ]
+        self.assertNotEqual(digest(self.root / "a.wav"), digest(self.root / "b.wav"))
+        with self.assertRaisesRegex(ValueError, "Overlapping"):
+            membership(rows, self.root)
+        with self.assertRaisesRegex(ValueError, "Changed audio"):
+            membership([dict(rows[0], sha256="invalid")], self.root)
+
+    def test_evaluation_isolated_and_weighted(self):
+        from lyrics.benchmark import benchmark
+        from lyrics.common import digest
+
+        index = self.root / "holdout.jsonl"
+        records = []
+        for name, words in [("first", "một hai ba"), ("second", "bốn")]:
+            (self.root / name).write_text(name)
+            (self.root / (name + ".txt")).write_text(words)
+            records.append(
+                json.dumps({"audio": name, "reference": name + ".txt", "group": name})
+            )
+        save(index, "\n".join(records))
+
+        def fake(audio, mode, online, c):
+            self.assertEqual(mode, "infer")
+            self.assertFalse(online)
+            d = Path(c["output"]) / digest(audio)[:16]
+            self.assertEqual(d.parent.name, "evaluation")
+            d.mkdir(parents=True, exist_ok=True)
+            silence(d / "mix.wav")
+            if audio.name == "first":
+                with (d / "mix.wav").open("r+b") as f:
+                    f.seek(-2, 2)
+                    f.write(bytes([1, 0]))
+            save(
+                d / "timed.json",
+                {"lines": [{"text": "một hai ba" if audio.name == "first" else "năm"}]},
+            )
+            return d
+
+        with patch("lyrics.benchmark.process", side_effect=fake):
+            benchmark(index, self.c)
+        summary = read(Path(self.c["output"]) / "benchmark.json")["summary"]
+        self.assertEqual(summary["word_score"], 0.75)
+        self.assertEqual(summary["exact_songs"], 1)
+        self.assertFalse(summary["all_words_correct"])
+        self.assertNotIn("line_hits", summary)
