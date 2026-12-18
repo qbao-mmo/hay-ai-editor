@@ -22,3 +22,10 @@ Máy Apple Silicon 16 GB, Demucs htdemucs, OpenAI Whisper medium trên CPU. Đâ
 - Sáu kiểm thử tự động đạt. Thử huấn luyện, tiếp tục checkpoint và nạp adapter bằng mô hình nhỏ khởi tạo ngẫu nhiên và dữ liệu giả trên CPU. Chưa huấn luyện dữ liệu thật, chưa chạy GPU. Không có bài nào tự động được duyệt vào manifest.
 
 Xem [danh sách cần cung cấp](CAN_CUNG_CAP.md) để chuẩn bị tập phát triển và kiểm tra.
+
+## Cập nhật lần 2
+
+- Mục tiêu đã thống nhất là đúng 100% lời sau chuẩn hóa trên tập độc lập và đo thời gian riêng. Chưa đủ dữ liệu để xác nhận mục tiêu.
+- Đã thêm kiểm tra khoảng lặng đầu từ bằng năng lượng giọng. Trên cùng LRC thử nghiệm của 7 Years, số mốc đầu câu đạt ±0,5 giây tăng từ 30 lên 31 trong 48 câu (64,58%). WER không đổi. Đây là dữ liệu phát triển.
+- Đã bổ sung ghép lời cho bản phối khác, lưu riêng kết quả hỗ trợ và kết quả nhận diện độc lập. Đã tìm được bản lời tham khảo cho Liệu Rằng Người Đó, cần xác nhận phần được sử dụng và đoạn lặp của bản FG.
+- 8 kiểm thử đạt, gồm giữ câu chưa khớp và điều chỉnh mốc đầu từ. Dữ liệu, lời bài hát và kết quả riêng chỉ được lưu ở máy.

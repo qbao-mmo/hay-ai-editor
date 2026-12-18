@@ -210,3 +210,31 @@ def recover(path, asr, c):
                 }
             )
     return dict(asr, lines=sorted(rows + recovered, key=lambda r: r["start"]))
+
+
+def trim_silent_words(path, asr, c):
+    """Move starts out of long quiet spans without changing recognized text."""
+    from copy import deepcopy
+
+    cfg = c["timing"]
+    step = round(16000 * cfg["frame_ms"] / 1000)
+    x = decode(path, 16000, 1)[0]
+    data = deepcopy(asr)
+    for row in data["lines"]:
+        for word in row["words"]:
+            a, b = word["start"], word["end"]
+            if b - a <= cfg["max_leading_silence"]:
+                continue
+            clip = x[round(a * 16000) : round(b * 16000)]
+            frames = clip[: len(clip) // step * step].reshape(-1, step)
+            active = np.flatnonzero(
+                np.mean(frames**2, axis=1) > 10 ** (cfg["min_active_db"] / 10)
+            )
+            if not active.size:
+                continue
+            quiet = float(active[0]) * step / 16000
+            if quiet > cfg["max_leading_silence"]:
+                word["start"] = max(a, a + quiet - cfg["preroll"])
+        if row["words"]:
+            row["start"] = row["words"][0]["start"]
+    return data

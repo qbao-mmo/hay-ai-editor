@@ -34,7 +34,7 @@ def benchmark(index, c):
         folder = process(
             audio, "infer", False, dict(c, language=item.get("language", "auto"))
         )
-        hyp = read(folder / "asr.json")["lines"]
+        hyp = read(folder / "timed.json")["lines"]
         record = evaluate(truth, hyp, c["tolerance"])
         record.update(
             group=group, recording=key, characters=len("".join(tokens(truth)))

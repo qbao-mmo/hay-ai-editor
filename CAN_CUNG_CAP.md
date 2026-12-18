@@ -2,7 +2,7 @@
 
 | Ưu tiên | Bản ghi | Đã có trên máy | Cần bổ sung |
 |---|---|---|---|
-| 1 | Liệu Rằng Người Đó – FG Remix | WAV 3 phút 21 giây | Tên ca sĩ và lời đúng bản FG, gồm tất cả đoạn lặp. LRC cũ có câu quảng bá. |
+| 1 | Liệu Rằng Người Đó – FG Remix | WAV 3 phút 21 giây | Xác nhận ca sĩ, phần lời và đoạn lặp của bản FG so với bản tham khảo đã tìm được. LRC cũ có câu quảng bá. |
 | 2 | Túp Lều Lý Tưởng – AM Remix | WAV 4 phút 58 giây | Lời bản có giọng, tên ca sĩ và mốc câu. LRC cũ cũng có câu quảng bá. |
 | 3 | Lukas Graham – 7 Years | MP3 3 phút 54 giây và LRC | Xác nhận lời, câu lặp và thời điểm bắt đầu từng câu trong đúng bản này. |
 | 4 | Bài mới tiếng Việt và tiếng Anh | Chưa có bộ đã duyệt | Đợt thử đề xuất 20 bài Việt và 10 bài Anh để phát triển, thêm 5 bài Việt và 5 bài Anh giữ riêng để kiểm tra. |

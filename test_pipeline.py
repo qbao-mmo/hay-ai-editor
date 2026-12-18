@@ -146,3 +146,35 @@ class Pipeline(unittest.TestCase):
             self.assertEqual(transcribe.call_count, 2)
             self.assertEqual(read(d / "asr.json")["lines"], [])
             self.assertEqual((d / "blind/lyrics.srt").read_text().strip(), "")
+
+    def test_reference_order_and_unmatched(self):
+        from lyrics.reference import match
+
+        def line(i, text):
+            return {"start": float(i), "end": float(i + 1), "text": text}
+
+        hyp = [
+            line(0, "xin chào"),
+            line(1, "người bạn"),
+            line(2, "xyz"),
+            line(3, "ngày mai"),
+        ]
+        result = match(hyp, parse("xin chào người bạn\nngày mai"), C)
+        self.assertEqual(
+            [r["source"] for r in result], ["reference", "asr", "reference"]
+        )
+        self.assertEqual(result[0]["segments"], [0, 2])
+        self.assertTrue(all(r["review"] for r in result))
+
+    def test_timing_silence(self):
+        import numpy as np
+
+        from lyrics.audio import trim_silent_words
+
+        data = {"lines": [{"start": 0, "words": [{"start": 0, "end": 1, "word": "a"}]}]}
+        with patch(
+            "lyrics.audio.decode", return_value=np.array([[0.0] * 8000 + [0.25] * 8000])
+        ):
+            new = trim_silent_words("unused", data, C)
+        self.assertAlmostEqual(new["lines"][0]["start"], 0.5 - C["timing"]["preroll"])
+        self.assertEqual(data["lines"][0]["start"], 0)

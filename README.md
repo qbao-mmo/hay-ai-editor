@@ -75,3 +75,9 @@ Tệp test.jsonl gồm một đối tượng mỗi dòng, đường dẫn tính 
 ```
 
 Dùng lời người nghe xác minh. Giữ manifest khi kiểm tra để phát hiện trùng nhóm. benchmark.json báo WER theo tổng từ, CER theo tổng ký tự sau chuẩn hóa bỏ khoảng trắng, và tỷ lệ mốc đầu câu trong ±0,5 giây. Mốc thiếu tính là trượt. Với tiếng Việt, đơn vị WER là tiếng tách bằng khoảng trắng. Mục tiêu là đúng 100% lời đã chuẩn hóa trên toàn bộ tập độc lập, tức WER bằng 0. Độ chính xác thời gian được báo cáo riêng. Không dùng kết quả của một bài hoặc đoạn thử để kết luận cho cả bộ.
+
+## Ghép lời cho bản phối khác
+
+Sau bước infer, chạy `python -m lyrics.reference runs/MA_BAN_GHI duong-dan/loi.txt`. Mỗi câu tham khảo một dòng. Bộ ghép tìm chuỗi câu theo thứ tự, cho phép bỏ câu thiếu hoặc gộp các đoạn nhận diện. Khi không đủ bằng chứng, chương trình giữ lời nhận diện. Các tệp nằm ở assisted/ và chỉ dùng để duyệt. review.json ghi câu gốc và vị trí tham khảo, progress.json cho phép chạy tiếp sau khi gián đoạn. Khi bản phối đổi thứ tự các đoạn hoặc thêm điệp khúc, cần kiểm tra thủ công. Không dùng kết quả này làm đáp án kiểm tra.
+
+timed.json ghi mốc từ sau khi loại khoảng lặng dài ở đầu từ. asr.json vẫn giữ mốc đo ban đầu. Trong comparison.json, line_hits dùng mốc ban đầu và export_line_hits dùng mốc hiệu chỉnh. benchmark.json đo trên timed.json và tách riêng tỷ lệ đúng từ, số bài đúng hoàn toàn và tỷ lệ mốc đầu câu đạt dung sai.

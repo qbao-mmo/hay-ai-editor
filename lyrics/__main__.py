@@ -4,7 +4,7 @@ import sys
 import time
 import traceback
 
-from .audio import isolate, recover, transcribe
+from .audio import isolate, recover, transcribe, trim_silent_words
 from .common import C, Path, digest, json, read, save
 from .ingest import discover, eligible, ingest, select_language
 from .sync import align, evaluate, export, reflow
@@ -109,13 +109,21 @@ def process(p, mode="run", online=False, c=C):
         ],
         lambda: recover(vocals, raw, c),
     )
-    export(root / "blind", reflow(asr["lines"], c))
+    timed = stage(
+        "timed",
+        [digest(root / "asr.json"), digest(vocals), c["timing"]],
+        lambda: trim_silent_words(vocals, asr, c),
+    )
+    export(root / "blind", reflow(timed["lines"], c))
     if mode == "infer":
         return root
     if not pair["lines"]:
         (root / "aligned.state.json").unlink(missing_ok=True)
     if pair["lines"]:
         report = evaluate(pair["lines"], asr["lines"], c["tolerance"])
+        report["export_line_hits"] = evaluate(
+            pair["lines"], timed["lines"], c["tolerance"]
+        ).get("line_hits")
         report["flags"] = pair["flags"].copy()
         if 1 - report["wer"] < c["min_similarity"]:
             report["flags"].append("text mismatch")

@@ -92,9 +92,11 @@ def align(path, ref, asr, c):
             start = max(0, hits[0][1] - c["padding"])
             stop = hits[-1][2] + c["padding"]
         else:
-            stop = ref[index + 1]["start"] if index + 1 < len(ref) else None
+            stop = r.get("end") or (
+                ref[index + 1]["start"] if index + 1 < len(ref) else None
+            )
             stop = stop if stop is not None else len(x) / 16000
-            if hits and start < hits[-1][2] < stop:
+            if "end" not in r and hits and start < hits[-1][2] < stop:
                 stop = min(stop, hits[-1][2] + 0.4)
         if out and start < out[-1]["end"]:
             boundary = (start + out[-1]["end"]) / 2
