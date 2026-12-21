@@ -294,3 +294,7 @@ Với tiếng Việt, cả bốn phép thử đều không khớp đơn vị nà
 Đã bổ sung bộ lọc khi giải mã lại một đoạn đã phát hiện vòng lặp. Nội dung chỉ lấy từ các từ trong cửa sổ. Loại kết quả nhiều đơn vị quá nhanh theo phrase_min_rate, hiện là 7 đơn vị mỗi giây. Các đoạn nhận diện thông thường không áp dụng bộ lọc này. Có thể bỏ sót giọng hát nhanh khi sửa vòng lặp. Bộ nhớ đệm của bước sửa được cập nhật để tính lại mà vẫn giữ kết quả nhận diện đầu.
 
 46 kiểm thử đạt, có kiểm tra trường hợp 11 đơn vị trong 0,02 giây. Đã chạy lại bước sửa vòng lặp từ dữ liệu nhận diện lưu trên máy, xuất và chấm cả hai bài giữ riêng. Kết quả giữ nguyên 72 lỗi tiếng Anh và 154 lỗi tiếng Việt, tổng 226 trên 817 đơn vị, điểm 72,34%. Đã tạo lại 91 đoạn nghe đối chiếu. Chưa có bộ bài mới đã duyệt hoặc mốc thời gian độc lập.
+
+## Cập nhật lần 25 · Tạo lại gói nghe thử
+
+Đã bổ sung lệnh lyrics.listen để tạo ZIP ngoại tuyến trực tiếp từ các tệp đã chấm. Kiểm tra lại trên ba bài gồm hai bài giữ riêng và một bài phát triển. Sáu WAV và mười hai tệp lời, phụ đề khớp từng byte với gói đã gửi. Ba trang có 34, 53 và 50 câu. Kiểm tra cú pháp JavaScript và toàn vẹn ZIP đều đạt. Không thay đổi mô hình hoặc điểm số.

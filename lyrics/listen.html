@@ -1,0 +1,13 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HAY · Nghe thử</title>
+<style>body{background:#101924;color:#f3f5fa;font:17px/1.55 system-ui;max-width:730px;margin:auto;padding:0 18px 40vh}header{position:sticky;top:0;background:#101924;padding:10px 0;border-bottom:1px solid #355261}h1{font-size:23px;margin:10px 0}a{color:#7ae6c9}audio{width:100%;margin-top:10px}
+button,select{font:inherit;color:inherit;background:#1a2b3e;border:none;border-radius:10px;padding:10px;cursor:pointer}
+button{display:block;width:100%;text-align:left;margin:5px 0}small{color:#afbed1;font-size:14px}
+button.active{background:#94f2d7;color:#0c2533}
+button.active small{color:#164b4e}
+button:hover{outline:1px solid #94f2d7}</style>
+
+<header><small><a href="../index.html">← Danh sách</a>　$review</small><h1>$title</h1><select aria-label="Nguồn âm thanh"><option value="mix.wav">Bản phối</option><option value="vocals.wav">Giọng đã tách</option></select>　<label><input type="checkbox" checked> Tự cuộn</label><audio controls src="mix.wav"></audio></header><p><small>Lời máy nhận diện. Nhấn một câu để nghe từ đó. <a href="lyrics.srt">SRT</a> · <a href="lyrics.words.lrc">LRC theo từ</a></small></p>$lines
+<script>const a=document.querySelector('audio'),sel=document.querySelector('select'),lines=Array.from(document.querySelectorAll('button'));let prev=null;
+sel.onchange=()=>{const t=a.currentTime,playing=!a.paused;a.pause();a.src=sel.value;a.onloadedmetadata=()=>{a.onloadedmetadata=null;a.currentTime=t;if(playing)a.play()}};
+for(const l of lines)l.onclick=()=>{a.currentTime=Number(l.dataset.start);a.play()};
+a.ontimeupdate=()=>{const l=lines.find(b=>a.currentTime>=Number(b.dataset.start)&&a.currentTime<Number(b.dataset.end));if(l===prev)return;if(prev)prev.classList.remove('active');prev=l;if(l){l.classList.add('active');if(document.querySelector('input').checked)l.scrollIntoView({block:'center',behavior:'smooth'})}};</script></html>

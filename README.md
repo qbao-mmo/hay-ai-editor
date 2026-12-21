@@ -235,3 +235,7 @@ Lệnh batch trong quy trình ban đầu lưu riêng trạng thái nhận diện
 Hai thử nghiệm tiếp theo dùng cùng thủ tục với tên large_soft14 và large_pauses. Cả hai sử dụng ngưỡng tương đối 14 dB. Riêng large_pauses tách đoạn khi giọng nhỏ hơn mức sàn liên tục ít nhất 3 giây, giới hạn cả vùng âm thanh phụ trong từng cửa sổ. Dùng retry_break_seconds ở mục thử nghiệm để điều chỉnh. Bản Large V3 ban đầu vẫn có thể chọn trong giao diện. Nếu hai lượt huấn luyện chọn đúng cùng trọng số và tham số, giao diện chỉ hiện một lựa chọn.
 
 Trong **HAY Editor Vocals.command** → **Nguồn & AI Lyrics**, tùy chọn **Giọng nhỏ · large-v3 · 14 dB · ngắt 3 s** tương ứng với large_pauses. Để trống ô lời chuẩn và chọn vi hoặc en. Có thể chạy trực tiếp bằng `python -m lyrics infer "bai-moi.wav" --language vi --trial large_pauses`. Thao tác này cần cấu hình đã chốt trên máy. Không thay đổi mô hình mặc định của ứng dụng.
+
+## Tạo gói nghe ngoại tuyến
+
+Chạy `python -m lyrics.listen runs/nghe.zip --trial large_pauses` sau khi chấm bài giữ riêng. Nếu đã chạy lyrics.differences, gói có thêm trang nghe từng đoạn lệch. Để đóng gói kết quả nhận diện riêng, chạy `python -m lyrics.listen runs/bai-moi.zip runs/MA_BAN_THU` với thư mục chứa mix.wav, vocals.wav và blind. Dùng tên ZIP mới cho mỗi lần tạo. Giải nén toàn bộ và mở Nghe-thu/index.html. ZIP chứa âm thanh và lời riêng tư, chỉ lưu trên máy.
