@@ -432,3 +432,13 @@ class Pipeline(unittest.TestCase):
             original,
             inference_settings(dict(C, batch=dict(C["batch"], retry_window=5))),
         )
+
+    def test_document_review_has_no_model_timestamps(self):
+        from lyrics.review import build as page
+
+        save(self.root / "metadata.json", {"title": "Song"})
+        save(self.root / "reference.txt", "câu một\n\ncâu hai\n")
+        source = page(self.root, "document", C).read_text()
+        rows = json.loads(source.split("const rows=", 1)[1].split(";\n", 1)[0])
+        self.assertEqual([r["text"] for r in rows], ["câu một", "câu hai"])
+        self.assertTrue(all(r["start"] is None and r["end"] is None for r in rows))

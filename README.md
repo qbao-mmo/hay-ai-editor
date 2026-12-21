@@ -100,9 +100,9 @@ Cấu hình [batch] trong config.toml dùng Whisper small, GPU Apple Silicon cho
 ```sh
 python -m pip install python-docx
 python -m lyrics.songbook "/duong/dan/thu-muc-10-bai" --separate
+export PYTORCH_ENABLE_MPS_FALLBACK=1
 python -m lyrics.batch alignment
 python -m lyrics.pilot_data
-export PYTORCH_ENABLE_MPS_FALLBACK=1
 python -m lyrics.selection
 python -m lyrics.batch base
 python -m lyrics.batch selected
@@ -118,3 +118,11 @@ Lệnh `lyrics.selection` chạy hoặc tiếp tục hai lượt LoRA với lr v
 Để thử checkpoint small trên bản ghi mới, chạy `python -m lyrics infer "bai-hat.wav" --language vi --pilot`. Đổi vi thành en nếu hát tiếng Anh. Kết quả nằm trong runs/batch10/inference/. Lệnh này dùng selected.pt kể cả khi kết quả kém hơn mô hình gốc. Bỏ --pilot để dùng cấu hình thông thường.
 
 Khi xuất phụ đề, timed.json lưu kết quả sau khi hiệu chỉnh mốc và xử lý lặp. Các dòng có quá nhiều từ lặp được giải mã lại theo cửa sổ ngắn. Phần [output_filter] rút gọn chuỗi cùng một chữ cái lặp ít nhất 16 lần xuống 3 lần, giữ nguyên mốc từ. comparison.json có thêm export_wer và export_cer. Điểm thí nghiệm trong selected-evaluation.json tính trước phần rút gọn ký tự để so sánh với kết quả gốc của cả hai lượt.
+
+### So sánh LoRA trên Whisper medium
+
+Dùng cùng manifest đã tạo. Chạy `python -m lyrics.selection --backbone` để chọn vòng theo validation rồi `python -m lyrics.pilot backbone` để so sánh hai phiên bản trên bản thu nguyên bài. Kết quả nằm trong runs/batch10/backbone/evaluation.json. Thử một bản ghi khác bằng `python -m lyrics infer "bai-hat.wav" --language vi --pilot-backbone`. Không kết hợp hai cờ thử nghiệm với nhau hoặc với --model. Mặc định vẫn dùng cấu hình trong config.toml.
+
+### Duyệt lời Word và tự đánh dấu mốc
+
+Mỗi thư mục của bản ghi nhập bằng songbook có trang review-document.html để nghe bản phối hoặc giọng tách với lời Word. Có thể tạo lại bằng `python -m lyrics.review runs/batch10/MA_BAN_GHI document`. Mọi mốc ban đầu đều để trống. Bật nhạc rồi bấm **Ghi mốc câu tiếp theo** khi bắt đầu từng câu. Xóa nội dung dòng thừa và bổ sung câu lặp còn thiếu. Kiểm tra mốc rồi bấm **Lưu LRC** trước khi đóng trang. LRC được tải về riêng và không thay đổi bản Word. Không đưa bài giữ riêng vào tập huấn luyện.

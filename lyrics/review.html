@@ -21,35 +21,61 @@ article input{width:95px}textarea{flex:1;min-width:220px;height:62px}small{color
 const rows=DATA_HERE;
 const $=id=>document.getElementById(id),audio=$('player'),list=document.querySelector('main');
 let until=Infinity;
-const labels={reference:'Lời tham khảo',asr:'Chưa khớp',blind:'Nhận diện',synced:'Lời đồng bộ'};
+const labels={document:'Lời từ Word',reference:'Lời tham khảo',asr:'Chưa khớp',blind:'Nhận diện',synced:'Lời đồng bộ'};
 function button(parent,text,fn){const b=document.createElement('button');b.textContent=text;b.onclick=fn;parent.append(b)}
 function render(){
  list.replaceChildren();
  rows.forEach((r,i)=>{
  const box=document.createElement('article');list.append(box);
- button(box,'▶ '+(i+1),()=>{until=Math.min(rows[i+1]?.start??Infinity,r.end+.15);audio.currentTime=r.start;audio.play()});
- const start=document.createElement('input');start.type='number';start.step='.01';start.min='0';start.value=r.start.toFixed(2);start.ariaLabel='Giây bắt đầu câu '+(i+1);
+ button(box,'▶ '+(i+1),()=>{
+   if(!Number.isFinite(r.start)){ $('status').textContent='Chưa có mốc câu '+(i+1);return }
+   until=Math.min(rows[i+1]?.start??Infinity,Number.isFinite(r.end)?r.end+.15:Infinity);
+   audio.currentTime=r.start;audio.play()
+ });
+ const start=document.createElement('input');start.type='number';start.step='.01';start.min='0';start.value=Number.isFinite(r.start)?r.start.toFixed(2):"";start.placeholder="Giây";start.ariaLabel='Giây bắt đầu câu '+(i+1);
  start.oninput=()=>{r.start=start.valueAsNumber};box.append(start);
  const text=document.createElement('textarea');text.value=r.text;text.ariaLabel='Câu '+(i+1);text.oninput=()=>r.text=text.value;box.append(text);
  const sub=document.createElement('footer');box.append(sub);
  button(sub,'Lấy mốc đang nghe',()=>{r.start=audio.currentTime;start.value=r.start.toFixed(2)});
- button(sub,'+ Câu sau',()=>{const end=rows[i+1]?.start??audio.duration;const t=audio.currentTime>r.start&&audio.currentTime<end?audio.currentTime:(r.start+end)/2;rows.splice(i+1,0,{start:t,end,text:'',source:'asr'});render()});
+ button(sub,'+ Câu sau',()=>{
+   const end=rows[i+1]?.start??audio.duration;
+   const t=Number.isFinite(r.start)?(audio.currentTime>r.start&&audio.currentTime<end?audio.currentTime:(r.start+end)/2):null;
+   rows.splice(i+1,0,{start:t,end,text:'',source:r.source});render()
+ });
  const note=document.createElement('small');note.textContent=(labels[r.source]||'')+(r.original?' · ASR gốc — '+r.original:'');sub.append(note);
  });
 }
 audio.ontimeupdate=()=>{if(audio.currentTime>=until){audio.pause();until=Infinity}
- const index=rows.findLastIndex(r=>r.start<=audio.currentTime);Array.from(list.children).forEach((el,i)=>el.classList.toggle('active',i===index))};
+ const index=rows.findLastIndex(r=>Number.isFinite(r.start)&&r.start<=audio.currentTime);Array.from(list.children).forEach((el,i)=>el.classList.toggle('active',i===index))};
 $('all').onclick=()=>{until=Infinity;audio.play()};
 $('track').onchange=e=>{const at=audio.currentTime;audio.src=e.target.value;audio.onloadedmetadata=()=>{audio.currentTime=at}};
 $('download').onclick=()=>{
  let last=-1;const lines=[];const pad=n=>String(n).padStart(2,'0');
  for(const [i,r] of rows.entries()){
  const t=Math.round(r.start*100),s=r.text.trim().replace(/\s+/g,' ');if(!s)continue;
- if(!Number.isFinite(t)||t<=last||t>=audio.duration*100){$('status').textContent='Kiểm tra mốc câu '+(i+1);return}
+ if(!Number.isFinite(r.start)||t<0||t<=last||t>=audio.duration*100){$('status').textContent='Kiểm tra mốc câu '+(i+1);return}
  last=t;lines.push('['+pad(Math.floor(t/6000))+':'+pad(Math.floor(t/100)%60)+'.'+pad(t%100)+']'+s)
  }
  if(!lines.length)return;
- const a=document.createElement('a');a.download='reviewed.lrc';a.href=URL.createObjectURL(new Blob([lines.join('\n')+'\n'],{type:'text/plain;charset=utf-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+ const a=document.createElement('a');a.download=document.querySelector('h1').textContent+'.lrc';a.href=URL.createObjectURL(new Blob([lines.join('\n')+'\n'],{type:'text/plain;charset=utf-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
+if(rows[0]?.source==='document'){
+ const mark=document.createElement('button');
+ mark.textContent='Ghi mốc câu tiếp theo';
+ $('download').before(mark);
+ $('status').textContent='Bật nhạc rồi bấm Ghi mốc khi bắt đầu mỗi câu. Mốc để trống cho đến khi bạn nghe và đánh dấu.';
+ mark.onclick=()=>{
+   const i=rows.findIndex(r=>r.text.trim()&&!Number.isFinite(r.start));
+   if(i<0){$('status').textContent='Đã có mốc cho mọi câu. Kiểm tra lại rồi lưu LRC.';return}
+   const previous=rows.slice(0,i).findLast(r=>r.text.trim());
+   if(audio.paused || (previous && audio.currentTime<=previous.start)){
+     $('status').textContent='Phát nhạc đến đầu câu '+(i+1)+' rồi bấm lại.';return
+   }
+   rows[i].start=audio.currentTime;
+   list.children[i].querySelector('input').value=audio.currentTime.toFixed(2);
+   $('status').textContent='Đã ghi mốc câu '+(i+1)+' / '+rows.length;
+   (list.children[i+1]||list.children[i]).scrollIntoView({block:'center'})
+ };
+}
 render();
 </script></html>

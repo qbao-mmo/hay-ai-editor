@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from .batch import inference_settings
+from .batch import inference_settings, predict
 from .common import C, digest, read, save
 from .ingest import parse
 from .provenance import group_id, pcm_id
@@ -24,10 +24,11 @@ def fit(root, t):
     )
 
 
-def compare(root, t, selected=False):
+def compare(root, t, selected=False, *, backbone=False):
     import torch
 
-    weights = root / ("selected.pt" if selected else "best.pt")
+    trial = root / "backbone" if backbone else root
+    weights = trial / ("selected.pt" if selected else "best.pt")
     state = torch.load(weights, map_location="cpu", weights_only=True)
     dev = state["development"]
     recordings = set(dev["recordings"])
@@ -58,7 +59,11 @@ def compare(root, t, selected=False):
         }
         controls = []
         for name in ["base", "candidate"]:
-            path = d / ("selected" if selected and name == "candidate" else name)
+            path = (
+                trial
+                / song["id"]
+                / ("selected" if selected and name == "candidate" else name)
+            )
             vocal, settings, adapter = read(path / "complete.json")
             if (
                 vocal != digest(d / "vocals.wav")
@@ -95,16 +100,29 @@ def compare(root, t, selected=False):
         "overall": overall,
         "adapter_sha256": digest(weights),
     }
-    save(root / ("selected-evaluation.json" if selected else "evaluation.json"), report)
+    save(
+        trial / ("selected-evaluation.json" if selected else "evaluation.json"), report
+    )
     print(json.dumps(report, indent=2))
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("action", choices=["fit", "compare", "selected"])
+    p.add_argument("action", choices=["fit", "compare", "selected", "backbone"])
     args = p.parse_args()
     t = C["batch"]
     if args.action == "fit":
         fit(Path(t["output"]), t)
+    elif args.action == "backbone":
+        root = Path(t["output"])
+        validation = read(root / "backbone/validation.json")
+        if (
+            validation["model"] != C["model"]
+            or digest(root / "backbone/best.pt") != validation["adapter_sha256"]
+        ):
+            raise ValueError("Unverified backbone checkpoint")
+        for kind in ("base", "candidate"):
+            predict(root, kind, backbone=True)
+        compare(root, t, backbone=True)
     else:
         compare(Path(t["output"]), t, selected=args.action == "selected")

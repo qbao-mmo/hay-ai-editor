@@ -33,12 +33,15 @@ def inference_settings(c):
     return out
 
 
-def predict(root, kind, wait=False):
+def predict(root, kind, wait=False, *, backbone=False):
     import time
 
     rows = read(root / "songs.json")
     weights = {"selected": "selected.pt", "candidate": "best.pt"}
-    c = config(str(root / weights[kind]) if kind in weights else "")
+    trial = root / "backbone" if backbone else root
+    c = config(str(trial / weights[kind]) if kind in weights else "")
+    if backbone:
+        c["model"] = C["model"]
     for row in rows:
         if (row["split"] == "test") != (kind in ("base", "candidate", "selected")):
             continue
@@ -50,8 +53,8 @@ def predict(root, kind, wait=False):
         if not wav.exists():
             raise FileNotFoundError(wav)
         settings = inference_settings(dict(c, language=row["language"]))
-        dest = d / kind
-        dest.mkdir(exist_ok=True)
+        dest = trial / row["id"] / kind
+        dest.mkdir(parents=True, exist_ok=True)
         signature = [
             digest(wav),
             settings,

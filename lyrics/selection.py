@@ -111,6 +111,7 @@ def select(root, t):
     report = {
         "base": base,
         "adapter_sha256": digest(path),
+        "model": t["model"],
         "histories": trials,
         "lr": [t["lr"], t["second_lr"]][best[1]],
         "epoch": best[2],

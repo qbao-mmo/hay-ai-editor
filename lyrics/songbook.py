@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .common import C, digest, save
 from .ingest import ingest, norm
+from .review import build as review_page
 
 
 def import_folder(source, root, separate=False):
@@ -61,6 +62,7 @@ def import_folder(source, root, separate=False):
                     (d / "part.wav").replace(d / "vocals.wav")
                     save(state, identity)
             save(d / "metadata.json", meta)
+            review_page(d, "document", C)
             index.append(
                 {
                     "id": key,

@@ -200,24 +200,32 @@ def main():
     )
     parser.add_argument("paths", type=Path, nargs="*")
     parser.add_argument("--model")
-    parser.add_argument("--pilot", action="store_true")
+    trials = parser.add_mutually_exclusive_group()
+    trials.add_argument("--pilot", action="store_true")
+    trials.add_argument("--pilot-backbone", action="store_true")
     parser.add_argument("--online", action="store_true")
     args = parser.parse_args()
-    if args.pilot:
+    if args.pilot or args.pilot_backbone:
         if args.mode != "infer" or args.model:
-            parser.error("Use --pilot with infer and no --model")
+            parser.error("Pilot adapters require infer without --model")
         t = C["batch"]
-        adapter = Path(t["output"]) / "selected.pt"
-        if not adapter.exists():
-            parser.error("Missing selected.pt")
+        trial = Path(t["output"])
+        if args.pilot_backbone:
+            trial = trial / "backbone"
+        adapter = trial / ("best.pt" if args.pilot_backbone else "selected.pt")
+        if not adapter.exists() or not (trial / "validation.json").exists():
+            parser.error(f"Missing validated checkpoint in {trial}")
+        validation = read(trial / "validation.json")
+        if validation.get("adapter_sha256") != digest(adapter):
+            parser.error("Checkpoint has changed since validation")
         C.update(
-            model=t["model"],
+            model=validation.get("model", t["model"]),
             adapter=str(adapter),
             device=t["device"],
             threads=t["threads"],
             beam=1,
             separator_device=C["device"],
-            output=str(Path(t["output"]) / "inference"),
+            output=str(trial / "inference"),
         )
     root = Path(C["output"]).expanduser()
     root.mkdir(exist_ok=True, parents=True)

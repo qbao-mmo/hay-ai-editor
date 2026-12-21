@@ -96,3 +96,17 @@ Whisper small với LoRA hạng 8 trên GPU Apple. WER trung bình theo đoạn 
 Tổng số phép sửa tăng từ 331 lên 332. Điểm 1 − WER giảm từ 59,49% xuống 59,36%. Không có bài nào đúng toàn bộ. WER tính theo đơn vị tách bằng khoảng trắng sau chuẩn hóa, CER theo tổng ký tự không có khoảng trắng. Một âm bị lặp thành chuỗi 889 ký tự ở cả hai đầu ra tiếng Anh làm CER tăng mạnh. Đã bổ sung giới hạn lặp khi xuất phụ đề sau phép đo và giữ nguyên điểm thô đã ghi.
 
 Chưa triển khai LoRA small làm mặc định. Không thể chấm mốc thời gian vì lời Word thiếu mốc người nghe xác nhận. 22 kiểm thử đạt. Đã thử lệnh infer --pilot với video mẫu và xuất đủ bốn tệp. Trọng số, bản thu, lời và đầu ra chi tiết chỉ lưu cục bộ.
+
+## Cập nhật lần 11 · Whisper medium
+
+Đã huấn luyện thêm một adapter LoRA hạng 8 với tốc độ học 0,00002 trên cùng 49 đoạn. Chọn vòng 4 theo WER trung bình trên 19 đoạn validation, giảm từ 27,89% xuống 27,33%. Hai bản ghi nguyên bài bên dưới không tham gia train hay chọn vòng. Đã xem điểm của small trên chính hai bản ghi này ở lần 10, nên đây là phép đo lại. Cần bài mới để xác nhận khả năng áp dụng cho nhạc khác.
+
+| Bản thu | Số lỗi trước → sau | WER trước → sau | CER trước → sau | Điểm 1 − WER sau train |
+|---|---:|---:|---:|---:|
+| Anh | 69 → 69 | 19,01% → 19,01% | 13,65% → 13,65% | 80,99% |
+| Việt | 175 → 173 | 38,55% → 38,11% | 32,57% → 32,30% | 61,89% |
+| Gộp | 244 → 242 | 29,87% → 29,62% | 24,20% → 24,05% | **70,38%** |
+
+Điểm gộp tăng từ 70,13% lên 70,38% trên 817 đơn vị sau chuẩn hóa. Mức tăng do tinh chỉnh là 2 phép sửa, tương đương khoảng 0,24 điểm phần trăm tính trước khi làm tròn. Phần lớn chênh lệch so với small đã có ở mô hình medium gốc. Thử nghiệm dùng cùng giọng tách, chỉ định ngôn ngữ, beam 1 và GPU Apple cho hai phiên bản. Không có bài nào đúng toàn bộ. Chưa đo được mốc thời gian do thiếu LRC chuẩn.
+
+Giữ nguyên mô hình mặc định. Dùng cờ --pilot-backbone để thử medium đã tinh chỉnh. Đã xác minh cả hai adapter trên video mẫu và 23 kiểm thử tự động đạt. Có thể dùng trang review-document.html trên máy để đánh dấu thời gian từng câu từ Word mà không xem dự đoán. Các tệp đã đánh dấu cần được người nghe kiểm tra trước khi dùng.

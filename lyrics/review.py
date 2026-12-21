@@ -9,7 +9,14 @@ from .sync import reflow
 
 
 def build(folder, source, c):
-    if source == "blind":
+    if source == "document":
+        # Leave timing completely blank for independent human annotation.
+        rows = [
+            {"text": line, "start": None, "end": None}
+            for line in (folder / "reference.txt").read_text().splitlines()
+            if line.strip()
+        ]
+    elif source == "blind":
         rows = reflow(read(folder / "timed.json")["lines"], c)
     else:
         rows = read(
@@ -42,6 +49,6 @@ def build(folder, source, c):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("folder", type=Path)
-    parser.add_argument("source", choices=["blind", "assisted", "synced"])
+    parser.add_argument("source", choices=["blind", "assisted", "synced", "document"])
     args = parser.parse_args()
     print(build(args.folder, args.source, C))
