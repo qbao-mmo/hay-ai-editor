@@ -273,7 +273,8 @@ def recover(path, asr, c):
                         "start": words[0]["start"],
                         "end": words[-1]["end"],
                         "words": words,
-                        "text": s["text"].strip(),
+                        "text": " ".join(w["word"].strip() for w in words),
+                        "decoder_text": s["text"].strip(),
                         "retry": True,
                     }
                 )

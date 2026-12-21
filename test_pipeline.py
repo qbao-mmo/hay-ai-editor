@@ -594,3 +594,27 @@ class Pipeline(unittest.TestCase):
             collapse_fast_repeats(fast, C["output_filter"]), [fast[0], fast[-1]]
         )
         self.assertEqual(collapse_fast_repeats(fast[:3], C["output_filter"]), fast[:3])
+
+    def test_recovery_excludes_context_words(self):
+        import numpy as np
+
+        from lyrics.audio import recover
+
+        clip = np.ones((1, 16000 * 8), dtype=float)
+        original = {"language": "en", "lines": [{"start": 6.5, "end": 8}]}
+        words = [
+            {"word": s, "start": t, "end": t + 0.1, "probability": 0.95}
+            for s, t in [("kept", 1), ("outside", 6.7)]
+        ]
+        with (
+            patch("lyrics.audio.decode", return_value=clip),
+            patch("lyrics.audio.configured") as net,
+        ):
+            net.return_value.transcribe.return_value = {
+                "segments": [
+                    {"start": 1, "end": 6.8, "words": words, "text": "kept outside"}
+                ]
+            }
+            row = recover(None, original, C)["lines"][0]
+        self.assertEqual(row["text"], "kept")
+        self.assertEqual(row["decoder_text"], "kept outside")

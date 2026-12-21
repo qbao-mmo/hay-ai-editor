@@ -158,3 +158,5 @@ Kiểm tra tiếp trên cả bốn đầu ra tiếng Anh cho thấy chênh lệc
 ## Cập nhật lần 16 · Mốc hạn mức 5%
 
 Đã kiểm tra từng đoạn của bốn đầu ra tiếng Anh. Cả bốn chênh lệch đều nằm ở đoạn nhận diện lại trong khoảng trống. Small có câu 2 đơn vị nhưng chỉ 1 đơn vị có mốc ở giây 38,46. Medium có 6 đơn vị nhưng chỉ 4 có mốc ở giây 90,74. Trong lyrics/audio.py, recover giới hạn danh sách từ theo cuối cửa sổ nhưng giữ nguyên văn bản toàn câu. Cần đồng bộ nội dung với các từ được giữ, lưu lại câu gốc để đối chiếu và thử lại. Điểm nhận diện 70,38% và điểm TXT 70,50% vẫn là số liệu trước khi sửa. Chưa có LRC chuẩn mới.
+
+Đã sửa recover để văn bản nhận diện lại chỉ gồm các từ trong cửa sổ và lưu câu ban đầu ở decoder_text. Lệnh infer tính lại bước này khi gặp bộ nhớ đệm cũ. 29 kiểm thử đạt, gồm ca có từ nằm ngoài mốc kết thúc. Chưa đo lại toàn bài sau sửa. Các tệp kết quả thí nghiệm cũ vẫn được bảo toàn.

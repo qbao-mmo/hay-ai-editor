@@ -125,6 +125,7 @@ def process(p, mode="run", online=False, c=C):
     asr = stage(
         "asr",
         [
+            "bounded-recovery-v2",
             digest(root / "first_pass.json"),
             digest(root / "first_pass.state.json"),
             params(
