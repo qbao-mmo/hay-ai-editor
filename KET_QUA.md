@@ -360,3 +360,9 @@ Bổ sung kiểm tra liên kết giữa bản thu, giọng tách, ngôn ngữ v�
 ## Cập nhật lần 30 · Mốc hạn mức còn 5%
 
 Đã lưu hai bộ nhận diện và kiểm tra lại nguồn mốc thời gian. Chưa có bài hoặc LRC mới trong thư mục bổ sung. Hai LRC remix tiếng Việt có 14 và 50 mốc, đều gắn cờ khác phiên bản và quảng bá nên không đưa vào điểm thời gian. Hai bài giữ riêng từ Word vẫn thiếu mốc đã nghe duyệt. Điểm lời gần nhất là 72,83%. Đang đo lại bằng bộ tiếng Anh trên 7 Years với LRC phát triển 48 câu. Tệp nhạc và lời chỉ lưu trên máy.
+
+### Kết quả đo lại trên 7 Years
+
+Bộ tiếng Anh sử dụng cùng lượt nhận diện ban đầu rồi chạy thêm 16 cửa sổ chồng nhau và đối chiếu điệp khúc. Đọc lại bốn tệp xuất và chấm theo cùng LRC cục bộ. Lỗi giảm từ 29 xuống 18 trên 456 đơn vị. Điểm lời tăng từ 93,64% lên **96,05%**, CER còn 4,15%.
+
+Mốc đầu câu trong ±0,5 giây tăng từ 42/48 lên **45/48 (93,75%)**. Ghép được 47 mốc, một mốc thiếu tính là trượt. Trung vị sai số tuyệt đối là 0,08 giây và P90 là 0,36 giây trên mốc đã ghép. Đây là một bài phát triển có LRC chưa được người nghe duyệt. Điểm hai bài giữ riêng vẫn là 72,83%. Gói nghe ba bài đã được tạo lại và kiểm tra trên máy.
