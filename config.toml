@@ -96,3 +96,18 @@ split_gain = 0.10
 
 [validation_decode]
 beams = [1, 5]
+
+[trials.turbo]
+model = "large-v3-turbo"
+lr = 0.00002
+epochs = 4
+beams = [1]
+
+[trials.large_v3]
+model = "large-v3"
+lr = 0.00002
+epochs = 4
+beams = [1]
+
+[metal]
+mapped_models = ["large-v3", "large-v3-turbo"]

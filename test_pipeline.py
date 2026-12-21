@@ -618,3 +618,108 @@ class Pipeline(unittest.TestCase):
             row = recover(None, original, C)["lines"][0]
         self.assertEqual(row["text"], "kept")
         self.assertEqual(row["decoder_text"], "kept outside")
+
+    def test_named_trials_are_isolated_from_editor(self):
+        from lyrics.common import trial_spec
+
+        baseline, base = trial_spec(self.root)
+        trial, opts = trial_spec(self.root, "turbo")
+        self.assertEqual(baseline, self.root / "backbone")
+        self.assertEqual(base["model"], C["model"])
+        self.assertEqual(trial, self.root / "trials" / "turbo")
+        self.assertEqual(opts["model"], "large-v3-turbo")
+        with self.assertRaises(ValueError):
+            trial_spec(self.root, "../backbone")
+
+    def test_pretrained_validation_resumes_without_adapter(self):
+        from lyrics.batch import config
+        from lyrics.common import digest
+        from lyrics.decoder_eval import decode
+
+        d = self.root / "song"
+        d.mkdir()
+        silence(d / "vocals.wav")
+        save(d / "reference.txt", "hello")
+        item = {
+            "id": "song",
+            "language": "en",
+            "reference_sha256": digest(d / "reference.txt"),
+        }
+        raw = {
+            "language": "en",
+            "lines": [
+                {
+                    "text": "hello",
+                    "start": 0,
+                    "end": 0.5,
+                    "words": [{"start": 0, "end": 0.5, "word": "hello"}],
+                }
+            ],
+        }
+        output = self.root / "validation"
+        c = dict(config(), language="en")
+        with (
+            patch("lyrics.decoder_eval.transcribe", return_value=raw) as transcribe,
+            patch("lyrics.decoder_eval.recover", return_value=raw) as recover,
+        ):
+            first = decode(self.root, output, c, item)
+            self.assertEqual(first["final"]["wer"], 0.0)
+            self.assertEqual(first, decode(self.root, output, c, item))
+            self.assertEqual(transcribe.call_count, 1)
+            self.assertEqual(recover.call_count, 1)
+            (output / "1" / "song" / "asr.json").unlink()
+            decode(self.root, output, c, item)
+            self.assertEqual(transcribe.call_count, 1)
+            self.assertEqual(recover.call_count, 2)
+
+    def test_mapped_weights_match_reference(self):
+        import base64
+        import gzip
+        import os
+        from dataclasses import asdict
+        from types import SimpleNamespace
+
+        import torch
+        import whisper
+        from whisper.model import ModelDimensions, Whisper
+
+        from lyrics.common import digest
+        from lyrics.mapped import cached_model, load_mapped
+
+        dims = ModelDimensions(4, 8, 8, 1, 1, 32, 12, 8, 1, 1)
+        with torch.no_grad():
+            base = Whisper(dims)
+            base.decoder.positional_embedding.zero_()
+            base.half().float()
+            heads = base64.b85encode(gzip.compress(bytes([1])))
+            base.set_alignment_heads(heads)
+            path = self.root / "whisper/test.pt"
+            path.parent.mkdir()
+            torch.save(
+                {
+                    "dims": asdict(dims),
+                    "model_state_dict": {
+                        k: v.half() for k, v in base.state_dict().items()
+                    },
+                },
+                path,
+            )
+            source = SimpleNamespace(
+                _MODELS={"test": f"https://example.org/{digest(path)}/test.pt"},
+                _ALIGNMENT_HEADS={"test": heads},
+                Whisper=whisper.Whisper,
+            )
+            with patch.dict(os.environ, {"XDG_CACHE_HOME": str(self.root)}):
+                self.assertEqual(cached_model(source, "test"), path)
+                self.assertIsNone(cached_model(source, "unlisted"))
+                mapped = load_mapped(source, "test", path, "cpu")
+                x = torch.randn(1, 4, 16)
+                t = torch.tensor([[1, 3]])
+                torch.testing.assert_close(mapped(x, t), base(x, t))
+                torch.testing.assert_close(mapped.decoder.mask, base.decoder.mask)
+                torch.testing.assert_close(
+                    mapped.alignment_heads.to_dense(), base.alignment_heads.to_dense()
+                )
+                source._MODELS["test"] = "https://example.org/invalid/test.pt"
+                with self.assertRaisesRegex(ValueError, "checksum"):
+                    cached_model(source, "test")

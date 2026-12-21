@@ -7,6 +7,7 @@ import traceback
 from .audio import detect_song_language, isolate, recover, transcribe, trim_silent_words
 from .common import C, Path, digest, json, read, save
 from .ingest import discover, eligible, ingest, select_language
+from .metal import mapped_enabled
 from .sync import align, evaluate, export, reflow
 
 
@@ -74,6 +75,7 @@ def process(p, mode="run", online=False, c=C):
             (root / "pair.state.json").unlink()
         if mode == "pair":
             return root
+    load_mode = ["mapped"] if mapped_enabled(c["model"], c["device"]) else []
     hint = select_language(meta, c)
     vocals = stage(
         "separation",
@@ -90,6 +92,7 @@ def process(p, mode="run", online=False, c=C):
             [
                 digest(vocals),
                 hint,
+                *load_mode,
                 params(
                     "model",
                     "language_windows",
@@ -107,6 +110,7 @@ def process(p, mode="run", online=False, c=C):
         "first_pass",
         [
             digest(vocals),
+            *load_mode,
             digest(Path(c["adapter"])) if c["adapter"] else "",
             params(
                 "model",

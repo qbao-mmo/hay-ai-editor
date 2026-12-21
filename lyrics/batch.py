@@ -27,8 +27,22 @@ def inference_settings(c):
         k: v
         for k, v in c.items()
         if k
-        not in ("train", "reference", "output_filter", "recheck", "validation_decode")
+        not in (
+            "metal",
+            "trials",
+            "train",
+            "reference",
+            "output_filter",
+            "recheck",
+            "validation_decode",
+        )
     }
+    if (
+        "metal" in c
+        and c["device"] == "mps"
+        and c["model"] in c["metal"]["mapped_models"]
+    ):
+        out["mapped_weights"] = True
     out["batch"] = {
         k: c["batch"][k]
         for k in ("loop_min_words", "loop_max_diversity", "retry_window")

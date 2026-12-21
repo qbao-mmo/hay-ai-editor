@@ -1,5 +1,6 @@
 """Measure decoding on full validation songs, without loading test lyrics."""
 
+import argparse
 import json
 from pathlib import Path
 
@@ -7,7 +8,7 @@ from rapidfuzz.distance import Levenshtein
 
 from .audio import recover, transcribe, trim_silent_words
 from .batch import config, inference_settings
-from .common import C, digest, read, save
+from .common import C, digest, read, save, trial_spec
 from .ingest import parse
 from .loops import clean_output
 from .provenance import pcm_id
@@ -72,7 +73,11 @@ def decode(root, out, c, song):
     wav = d / "vocals.wav"
     dest = out / str(c["beam"]) / song["id"]
     dest.mkdir(parents=True, exist_ok=True)
-    identity = [digest(wav), digest(Path(c["adapter"])), inference_settings(c)]
+    identity = [
+        digest(wav),
+        digest(Path(c["adapter"])) if c["adapter"] else "",
+        inference_settings(c),
+    ]
     state = dest / "state.json"
     if not (dest / "raw.json").exists() or not current(state, identity):
         state.unlink(missing_ok=True)
@@ -81,7 +86,7 @@ def decode(root, out, c, song):
         (dest / "asr.state.json").unlink(missing_ok=True)
     raw = read(dest / "raw.json")
     recovery = dest / "asr.state.json"
-    key = [digest(dest / "raw.json"), identity]
+    key = ["bounded-recovery-v2:" + digest(dest / "raw.json"), identity]
     if not (dest / "asr.json").exists() or not current(recovery, identity, key[0]):
         save(dest / "asr.json", recover(wav, raw, c))
         save(recovery, key)
@@ -100,19 +105,32 @@ def decode(root, out, c, song):
     }
 
 
-def run(root):
-    trial = root / "backbone"
-    if digest(root / "manifest.jsonl") != digest(trial / "manifest.jsonl"):
-        raise ValueError("Validation manifest differs from the training run")
+def run(root, name=None, pretrained=False):
+    trial, settings = trial_spec(root, name)
+    manifest_hash = digest(root / "manifest.jsonl")
     songs = validation_songs(root)
-    out = trial / "decoder-validation"
+    out = trial / ("base-validation" if pretrained else "decoder-validation")
     weights = trial / "best.pt"
-    info = read(trial / "validation.json")
-    if digest(weights) != info["adapter_sha256"]:
-        raise ValueError("Unverified model")
-    base = dict(config(str(weights)), model=info["model"])
+    adapter_hash = ""
+    if not pretrained:
+        if manifest_hash != digest(trial / "manifest.jsonl"):
+            raise ValueError("Validation manifest differs from the training run")
+        info = read(trial / "validation.json")
+        adapter_hash = digest(weights)
+        if (
+            adapter_hash != info["adapter_sha256"]
+            or info["model"] != settings["model"]
+            or info.get("manifest_sha256", manifest_hash) != manifest_hash
+        ):
+            raise ValueError("Unverified model or changed training data")
+    base = dict(
+        config("" if pretrained else str(weights)),
+        model=settings["model"],
+        device=settings["device"],
+        threads=settings["threads"],
+    )
     report = []
-    for beam in C["validation_decode"]["beams"]:
+    for beam in settings["beams"]:
         results = []
         for song in songs:
             print("validation", beam, song["language"], flush=True)
@@ -134,8 +152,20 @@ def run(root):
                 "songs": results,
             }
         )
-        save(out / "scores.json", {"adapter_sha256": digest(weights), "trials": report})
+        save(
+            out / "scores.json",
+            {
+                "model": settings["model"],
+                "adapter_sha256": adapter_hash,
+                "manifest_sha256": manifest_hash,
+                "trials": report,
+            },
+        )
 
 
 if __name__ == "__main__":
-    run(Path(C["batch"]["output"]))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--trial", choices=sorted(C.get("trials", {})))
+    parser.add_argument("--pretrained", action="store_true")
+    args = parser.parse_args()
+    run(Path(C["batch"]["output"]), args.trial, args.pretrained)

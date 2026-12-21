@@ -156,3 +156,24 @@ HAY_VOCALS="$PWD" PYTHONPATH="$PWD/editor" .venv/bin/python integration/check_lo
 Sau khi thử backbone, chạy `python -m lyrics.decoder_eval`. Các giá trị beam lấy từ [validation_decode]. Chương trình chọn nhóm validation từ manifest sau cách ly, kiểm tra trùng với nhóm train và test cùng dấu nhận dạng bản thu. Xem runs/batch10/backbone/decoder-validation/scores.json để so sánh lỗi thay từ, chèn, bỏ sót, WER và CER. Khi thay riêng cấu hình xuất, chương trình dùng lại các lượt nhận diện hoàn tất.
 
 Phần [output_filter] kiểm tra cụm tối đa 8 từ lặp liền ít nhất 5 lần, tổng tối thiểu 24 từ và nhanh hơn 7 từ nhận diện mỗi giây. Bộ lọc giữ lần đầu và cuối, kể cả khi câu lặp bị ngắt qua nhiều dòng. Có thể tăng ngưỡng phrase_min_rate với giọng rap nhanh. Dữ liệu thô vẫn còn trong asr.json.
+
+### Thử mô hình mới trên tập phát triển
+
+Các mục [trials.turbo] và [trials.large_v3] trong config.toml dùng cùng các bài phát triển của đợt huấn luyện. Từng thử nghiệm có thư mục riêng ở runs/batch10/trials/. Mô hình gốc được chấm trên toàn bộ các bài validation. Phiên bản LoRA chọn vòng tốt nhất trên các đoạn validation rồi chấm lại nguyên bài. Không đọc lời của bài kiểm tra trong các lệnh này.
+
+```sh
+export PYTORCH_ENABLE_MPS_FALLBACK=1
+python -m lyrics.decoder_eval --trial turbo --pretrained
+python -m lyrics.selection --trial turbo
+python -m lyrics.decoder_eval --trial turbo
+```
+
+Thay turbo bằng large_v3 để thử Whisper Large V3. Xem base-validation/scores.json, validation.json và decoder-validation/scores.json. Thêm tên mới cho mỗi cấu hình huấn luyện khác để tránh xung đột với checkpoint đã lưu. Bài validation nhiều đoạn dễ nhận diện chưa chắc đại diện cho toàn bản phối, nên so sánh cả hai phép đo.
+
+Trên GPU Apple, mục [metal] bật nạp theo vùng nhớ cho các trọng số chính thức đã có trong bộ nhớ đệm Whisper. Mã xác minh SHA-256 theo danh sách của phiên bản openai-whisper đã cài, dùng mmap và giữ phần lớn trọng số encoder ở độ chính xác của tệp. Decoder và các lớp chuẩn hóa dùng FP32. Tệp chưa có trong bộ nhớ đệm dùng bộ nạp thông thường ở lần đầu. Để tắt, đặt mapped_models = []. Cần kiểm tra lại khi nâng phiên bản Whisper do cấu trúc mô hình và thông tin đầu căn thời gian phụ thuộc vào thư viện.
+
+```sh
+python -m integration.check_mapped "trich-doan.wav" --model large-v3-turbo --language vi
+```
+
+Lệnh so sánh tuần tự hai cách nạp với cùng một đoạn ngắn có giọng. Chỉ số weights_mib là tổng số byte tham số. peak_rss là mức đỉnh tích lũy của tiến trình, không thể dùng hiệu hai lần đọc để suy ra lượng RAM tiết kiệm.

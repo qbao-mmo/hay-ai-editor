@@ -174,3 +174,17 @@ Kiểm tra tiếp trên cả bốn đầu ra tiếng Anh cho thấy chênh lệc
 Điểm TXT không đổi so với lần 15. Đã khắc phục sự khác biệt giữa lời dùng để chấm và lời xuất. Không huấn luyện lại trọng số, không dùng bài mới và chưa có mốc thời gian độc lập.
 
 Đã đọc lại 6 tệp LRC theo câu, LRC theo từ và SRT của hai bản thu sau sửa. Cả 6 trùng TXT sau chuẩn hóa, gồm 336 đơn vị Anh và 477 đơn vị Việt. Phép kiểm tra này chỉ xác minh nội dung xuất.
+
+## Cập nhật lần 18 · Whisper Large V3 Turbo
+
+Đã xác minh SHA-256 của trọng số Turbo và thử LoRA hạng 8 trên cùng 49 đoạn train. Qua 4 vòng với tốc độ học 0,00002, WER trung bình trên 19 đoạn validation giảm nhẹ từ 36,94% xuống 36,80%. Vòng 3 được chọn theo điểm thấp nhất đầu tiên.
+
+| Validation nguyên bài, beam 1 | Số lỗi Anh / 458 | Số lỗi Việt / 442 | WER gộp |
+|---|---:|---:|---:|
+| Medium + LoRA lần 14 | 110 | 153 | 29,22% |
+| Turbo gốc | 124 | 144 | 29,78% |
+| Turbo + LoRA | 124 | 144 | 29,78% |
+
+Turbo ít hơn 9 lỗi trên bài Việt và nhiều hơn 14 lỗi trên bài Anh so với lần đo Medium + LoRA trước đó. Không có cải thiện số lỗi nguyên bài sau tinh chỉnh Turbo. Mỗi ngôn ngữ chỉ có một bài validation nguyên vẹn. Không thay mô hình mặc định hoặc đưa các kết quả này vào điểm độc lập.
+
+Bộ nạp theo vùng nhớ trên MPS giảm tổng số byte tham số Turbo từ 3.078,3 xuống 1.867,4 MiB. Hai lượt chạy trên đoạn Việt 18 giây và Anh 17 giây có cùng chuỗi từ và thời gian lần lượt 49 và 46 từ so với cách nạp chuẩn. Đặc trưng encoder trùng trong phép thử, điểm đầu ra decoder có sai số số học nhỏ. Chưa xác nhận tương đương cho mọi bản ghi. 32 kiểm thử đạt.

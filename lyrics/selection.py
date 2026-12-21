@@ -5,7 +5,7 @@ import json
 import shutil
 from pathlib import Path
 
-from .common import C, digest, read, save
+from .common import C, digest, read, save, trial_spec
 from .pilot import fit
 from .sync import evaluate
 
@@ -45,7 +45,7 @@ def baseline(root, t):
 
 def prepare(root, alt):
     """Share only development chunks with the new trial directory."""
-    alt.mkdir(exist_ok=True)
+    alt.mkdir(exist_ok=True, parents=True)
     manifest = root / "manifest.jsonl"
     target = alt / "manifest.jsonl"
     if target.exists() and digest(manifest) != digest(target):
@@ -68,10 +68,9 @@ def prepare(root, alt):
     shutil.copyfile(manifest, target)
 
 
-def backbone_trial(root, t):
-    alt = root / "backbone"
+def backbone_trial(root, name=None):
+    alt, settings = trial_spec(root, name)
     prepare(root, alt)
-    settings = dict(t, model=C["model"], lr=t["second_lr"])
     base = baseline(alt, settings)
     print("validation base", base, flush=True)
     fit(alt, settings)
@@ -80,6 +79,7 @@ def backbone_trial(root, t):
     score = history[epoch]["wer"]
     report = {
         "model": settings["model"],
+        "manifest_sha256": digest(alt / "manifest.jsonl"),
         "lr": settings["lr"],
         "base": base,
         "history": history,
@@ -124,6 +124,12 @@ def select(root, t):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--backbone", action="store_true")
-    run = backbone_trial if parser.parse_args().backbone else select
-    run(Path(C["batch"]["output"]), C["batch"])
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--backbone", action="store_true")
+    group.add_argument("--trial", choices=sorted(C.get("trials", {})))
+    args = parser.parse_args()
+    root = Path(C["batch"]["output"])
+    if args.backbone or args.trial:
+        backbone_trial(root, args.trial)
+    else:
+        select(root, C["batch"])
