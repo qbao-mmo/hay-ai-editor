@@ -83,7 +83,13 @@ def reusable_first_pass(source, identity):
 
     def first_pass(settings):
         cfg = inference_settings(settings)
-        for key in ("retry_relative_db", "retry_break_seconds", "adapter", "output"):
+        for key in (
+            "retry_relative_db",
+            "retry_break_seconds",
+            "adapter",
+            "output",
+            "overlap",
+        ):
             cfg.pop(key, None)
         return cfg
 
@@ -118,6 +124,10 @@ def decode(root, out, c, song, *, reuse=None):
         save(recovery, key)
     hyp = read(dest / "asr.json")
     final = clean_output(wav, trim_silent_words(wav, hyp, c), c)
+    if "overlap" in c:
+        from .overlap import refine
+
+        final["lines"] = refine(wav, dest, final["lines"], c)
     rows = reflow(final["lines"], c)
     save(dest / "lines.json", rows)
     if digest(d / "reference.txt") != song["reference_sha256"]:

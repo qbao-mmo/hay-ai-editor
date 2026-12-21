@@ -5,6 +5,7 @@ import argparse
 from .__main__ import process
 from .common import C, Path, digest, json, read, save, trial_spec
 from .export_check import check
+from .holdout import pending_path, snapshot
 from .ingest import norm, parse, read_lyrics
 from .provenance import group_id, membership, pcm_id
 from .sync import evaluate, tokens
@@ -70,8 +71,17 @@ def summarize(results):
     return summary
 
 
+def check_index(index, expected=None):
+    if pending_path(index).exists():
+        raise ValueError("Incomplete holdout preparation. Run lyrics.holdout again.")
+    current = digest(index)
+    if expected is not None and current != expected:
+        raise ValueError("Evaluation index changed")
+    return current
+
+
 def benchmark(index, c, *, trial=None):
-    index_hash = digest(index)
+    index_hash = check_index(index)
     excluded = None
     choice_hash = None
     if trial:
@@ -97,18 +107,32 @@ def benchmark(index, c, *, trial=None):
     groups = set(dev["groups"])
     known = set(dev["recordings"])
     seen_pcm = set(dev["mix_pcm"]) | set(dev["chunks"])
-    results = []
+    # Preflight the entire list before transcribing even the first song.
+    pairs = []
     for item in records(index):
-        audio = index.parent / item["audio"]
         group = norm(item["group"])
-        key = digest(audio)[:16]
-        if not group or group_id(group) in groups or key in known:
+        if not group or group_id(group) in groups:
+            raise ValueError(f"Empty or overlapping recording/group: {group}")
+        pair = snapshot(index.parent, item)
+        pair["pinned"] = "audio_sha256" in item
+        key = pair["audio_sha256"][:16]
+        if key in known:
             raise ValueError(f"Empty or overlapping recording/group: {group}")
         groups.add(group_id(group))
         known.add(key)
+        pair["group"] = group
+        pairs.append(pair)
+    if not pairs:
+        raise ValueError("No test recordings")
+    check_index(index, index_hash)
+    results = []
+    for item in pairs:
+        if results:
+            # Other inputs may have changed during the preceding inference.
+            snapshot(index.parent, item)
+        audio = index.parent / item["audio"]
         language = item.get("language", c["language"])
         reference = index.parent / item["reference"]
-        reference_hash = digest(reference)
         folder = process(
             audio,
             "infer",
@@ -125,12 +149,9 @@ def benchmark(index, c, *, trial=None):
         seen_pcm.add(fingerprint)
         hyp = check(folder / "blind", folder / "mix.wav")
         truth = parse(read_lyrics(reference))
-        if (
-            not truth
-            or digest(reference) != reference_hash
-            or digest(audio)[:16] != key
-        ):
-            raise ValueError("Empty reference or changed evaluation inputs")
+        snapshot(index.parent, item)
+        if not truth:
+            raise ValueError("Empty evaluation reference")
         duration = read(folder / "blind/export-check.json")["duration"]
         if any(
             r["start"] is not None and not 0 <= r["start"] < duration for r in truth
@@ -141,39 +162,43 @@ def benchmark(index, c, *, trial=None):
             read(folder / "timed.json")["lines"]
         )
         record.update(
-            group=group,
-            recording=key,
+            group=item["group"],
+            recording=item["audio_sha256"][:16],
             characters=len("".join(tokens(truth))),
-            reference_sha256=reference_hash,
+            audio_sha256=item["audio_sha256"],
+            reference_sha256=item["reference_sha256"],
+            pinned=item["pinned"],
             language=language,
         )
         results.append(record)
-    if not results:
-        raise ValueError("No test recordings")
-    if digest(index) != index_hash:
-        raise ValueError("Evaluation index changed")
     summary = summarize(results)
     by_language = {
         lang: summarize([r for r in results if r["language"] == lang])
         for lang in sorted({r["language"] for r in results})
     }
-    save(
-        root / "benchmark.json",
-        {
-            "summary": summary,
-            "by_language": by_language,
-            "trial": trial,
-            "choice_sha256": choice_hash,
-            "beam": c["beam"],
-            "prediction_source": "verified_exports",
-            "songs": results,
-            "model": c["model"],
-            "adapter": Path(c["adapter"]).name,
-            "adapter_sha256": digest(Path(c["adapter"])) if c["adapter"] else None,
-            "index_sha256": index_hash,
-            "tolerance_seconds": c["tolerance"],
-        },
-    )
+    pinned = sum(item["pinned"] for item in pairs)
+    integrity = "pinned" if pinned == len(pairs) else "mixed" if pinned else "unpinned"
+    report = {
+        "summary": summary,
+        "input_integrity": integrity,
+        "by_language": by_language,
+        "trial": trial,
+        "choice_sha256": choice_hash,
+        "beam": c["beam"],
+        "prediction_source": "verified_exports",
+        "songs": results,
+        "model": c["model"],
+        "adapter": Path(c["adapter"]).name,
+        "adapter_sha256": digest(Path(c["adapter"])) if c["adapter"] else None,
+        "index_sha256": index_hash,
+        "tolerance_seconds": c["tolerance"],
+    }
+    # A previously scored recording may change while later tracks are running.
+    for item in pairs:
+        snapshot(index.parent, item)
+    check_index(index, index_hash)
+    save(root / "benchmark.json", report)
+    print("input_integrity", integrity)
     print(summary)
 
 

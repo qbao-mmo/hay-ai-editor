@@ -239,3 +239,15 @@ Trong **HAY Editor Vocals.command** → **Nguồn & AI Lyrics**, tùy chọn **G
 ## Tạo gói nghe ngoại tuyến
 
 Chạy `python -m lyrics.listen runs/nghe.zip --trial large_pauses` sau khi chấm bài giữ riêng. Nếu đã chạy lyrics.differences, gói có thêm trang nghe từng đoạn lệch. Để đóng gói kết quả nhận diện riêng, chạy `python -m lyrics.listen runs/bai-moi.zip runs/MA_BAN_THU` với thư mục chứa mix.wav, vocals.wav và blind. Dùng tên ZIP mới cho mỗi lần tạo. Giải nén toàn bộ và mở Nghe-thu/index.html. ZIP chứa âm thanh và lời riêng tư, chỉ lưu trên máy.
+
+## So sánh nhận diện theo ngôn ngữ
+
+Thử nghiệm large_overlap bổ sung lượt nghe dài 28 giây, bắt đầu cách nhau 14 giây. Mỗi đoạn chứa 65% giọng đã tách và 35% bản phối theo biên độ. Chỉ thêm hoặc thay một từ khi có ít nhất hai cửa sổ đồng ý trong giới hạn thời gian, với đủ năng lượng trên kênh giọng. Đặt các giá trị ở [trials.large_overlap.overlap]. Khi đã có large_pauses, chạy `python -m lyrics.trial freeze large_overlap`. Mỗi cửa sổ đã hoàn tất được lưu riêng để có thể chạy tiếp sau gián đoạn.
+
+Dùng `python -m lyrics.specialist train vi` hoặc `python -m lyrics.specialist train en` để huấn luyện hai bộ LoRA trong thư mục riêng, chỉ lấy các đoạn cùng ngôn ngữ từ manifest phát triển. Thay train bằng base hoặc lora để đo nguyên bài xác thực. Kết quả thuộc thư mục specialists trong đợt huấn luyện. Không đưa bài kiểm tra vào manifest này.
+
+## Kiểm tra dữ liệu tham chiếu
+
+Danh sách mới do lyrics.holdout tạo lưu SHA-256 của cả âm thanh và lời. Nếu tạo danh sách bị gián đoạn hoặc thất bại, .test.jsonl.pending chặn việc dùng nhầm danh sách cũ. Sửa cặp tệp rồi chạy lại lệnh chuẩn bị. Trong benchmark.json, input_integrity bằng pinned khi mọi cặp có mã băm từ đầu, unpinned với danh sách cũ chưa có mã băm, hoặc mixed khi có cả hai. Hệ thống kiểm tra lại toàn bộ tệp trước khi công bố điểm.
+
+Tệp LRC có thể khai báo offset tính bằng mili giây. Số dương hiển thị sớm hơn. Mốc sai định dạng hoặc bị đẩy về thời điểm âm cần kiểm tra lại. Nếu lời tìm được khác lời cục bộ, xem conflicts trong pair.json. Cờ source conflict yêu cầu nghe duyệt trước khi dùng dữ liệu làm đáp án.

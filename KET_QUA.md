@@ -302,3 +302,11 @@ Với tiếng Việt, cả bốn phép thử đều không khớp đơn vị nà
 ## Cập nhật lần 26 · Kiểm tra chéo điểm lời
 
 Đã kiểm tra lại nhóm bài, PCM, mã băm giọng tách và lời tham chiếu của hai bài giữ riêng, đọc lại bốn định dạng xuất rồi tính khoảng cách chỉnh sửa bằng quy hoạch động trực tiếp. Kết quả khớp với RapidFuzz, gồm 72/363 lỗi tiếng Anh và 154/454 lỗi tiếng Việt. Đây là kiểm tra chéo phép tính trên cùng hai bài. Chưa có bản thu mới trong thư mục tiếp nhận để chấm độc lập.
+
+## Cập nhật lần 27 · Chọn bộ nhận diện riêng cho từng ngôn ngữ
+
+Hai bài xác thực có 458 đơn vị tiếng Anh và 442 đơn vị tiếng Việt. Lượt nghe chồng đoạn giảm tổng lỗi từ 205 xuống 195 trên 900 đơn vị. Bài Anh giảm từ 94 xuống 86, bài Việt giảm từ 111 xuống 109. Thử đối chiếu điệp khúc bằng phổ giọng và các từ trùng mốc, chỉ dùng thông tin trong cùng bản thu. Khi ghép với large_overlap, kết quả là 83 lỗi Anh và 102 lỗi Việt. Khi ghép với large_pauses, kết quả là 89 lỗi Anh và 101 lỗi Việt.
+
+Đã tải và đối chiếu SHA-256 Whisper medium.en. Kho [PhoWhisper-medium của VinAI](https://huggingface.co/vinai/PhoWhisper-medium) yêu cầu quyền truy cập, chưa tải hoặc đo mô hình này. Đang thử huấn luyện LoRA riêng cho tiếng Việt trên Large V3. Tập học gồm 38 đoạn Việt và 11 đoạn Anh. Tập xác thực gồm 8 đoạn Việt và 11 đoạn Anh, mỗi ngôn ngữ một bài nguyên vẹn.
+
+Đã sửa trường hợp Word và lời tìm qua mạng mâu thuẫn, kiểm tra offset LRC và phát hiện thay đổi tệp sau khi lập danh sách kiểm tra. Whisper medium.en sinh một từ có thời lượng bằng 0 trên bài xác thực. Bộ xuất giữ mốc từ và nhóm cùng câu liền kề để tránh mất chữ. 74 kiểm thử đạt. Chưa chấm lại bài giữ riêng bằng hai bộ mới.

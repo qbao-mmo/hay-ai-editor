@@ -29,6 +29,8 @@ def inference_settings(c):
         if k
         not in (
             "metal",
+            "specialists",
+            "engines",
             "trials",
             "train",
             "reference",

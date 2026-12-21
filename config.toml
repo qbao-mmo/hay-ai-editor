@@ -136,3 +136,28 @@ model = "large-v3"
 source = "large_v3"
 retry_relative_db = 14
 retry_break_seconds = 3.0
+
+[trials.large_overlap]
+model = "large-v3"
+source = "large_pauses"
+retry_relative_db = 14
+retry_break_seconds = 3.0
+
+[trials.large_overlap.overlap]
+seconds = 28
+stride = 14
+mix_weight = 0.35
+min_support = 2
+time_tolerance = 1.2
+
+[specialists.vi]
+model = "large-v3"
+lr = 0.00005
+epochs = 4
+source = "large_pauses"
+
+[specialists.en]
+model = "medium.en"
+lr = 0.00005
+epochs = 4
+source = "large_pauses"

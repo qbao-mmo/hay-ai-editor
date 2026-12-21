@@ -228,7 +228,14 @@ def reflow(rows, c):
     result = []
     i = 0
     while i < n:
-        part = words[i : cut[i]]
+        stop = cut[i]
+        # An isolated point timestamp has no SRT duration. Keep its original
+        # word onset by grouping it with an adjacent non-empty subtitle.
+        while stop < n and words[stop - 1]["end"] <= words[i]["start"]:
+            stop = cut[stop]
+        part = words[i:stop]
+        if result and part[-1]["end"] <= part[0]["start"]:
+            part = result.pop()["words"] + part
         result.append(
             {
                 "start": part[0]["start"],
@@ -237,5 +244,5 @@ def reflow(rows, c):
                 "text": " ".join(w["word"].strip() for w in part),
             }
         )
-        i = cut[i]
+        i = stop
     return result

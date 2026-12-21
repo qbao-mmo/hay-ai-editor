@@ -65,6 +65,8 @@ def available_trials():
                 label = f"Giọng nhỏ · {model} · {settings['retry_relative_db']} dB"
             if "retry_break_seconds" in settings:
                 label += f" · ngắt {settings['retry_break_seconds']:g} s"
+            if "overlap" in settings:
+                label = f"Nghe chồng đoạn · {model}"
             if label in labels.values():
                 label += f" · {name}"
             labels[key] = label

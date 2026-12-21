@@ -22,8 +22,9 @@ def settings_for(trial, settings, tuned, beam):
         threads=settings["threads"],
         retry_relative_db=settings.get("retry_relative_db", C["retry_relative_db"]),
     )
-    if "retry_break_seconds" in settings:
-        cfg["retry_break_seconds"] = settings["retry_break_seconds"]
+    for key in ("retry_break_seconds", "overlap"):
+        if key in settings:
+            cfg[key] = settings[key]
     return cfg
 
 

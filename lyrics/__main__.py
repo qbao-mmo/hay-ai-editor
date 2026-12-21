@@ -14,6 +14,7 @@ from .audio import (
 )
 from .common import C, Path, digest, json, read, save
 from .ingest import (
+    INGEST_VERSION,
     discover,
     eligible,
     ingest,
@@ -62,6 +63,7 @@ def process(p, mode="run", online=False, c=C, *, refs=None):
     meta = stage(
         "metadata",
         [
+            INGEST_VERSION,
             key,
             p.name,
             (root / "mix.wav").exists() or not (root / "metadata.json").exists(),
@@ -76,10 +78,13 @@ def process(p, mode="run", online=False, c=C, *, refs=None):
         pair = stage(
             "pair",
             [
+                INGEST_VERSION,
                 meta,
                 sides,
                 online,
-                params("endpoint", "match", "duration_error", "promo"),
+                params(
+                    "endpoint", "match", "duration_error", "promo", "min_similarity"
+                ),
             ],
             lambda: discover(p, meta, c, online, refs),
         )
@@ -158,10 +163,26 @@ def process(p, mode="run", online=False, c=C, *, refs=None):
     )
     from .loops import REPAIR_VERSION, clean_output
 
+    def finish():
+        final = clean_output(vocals, trim_silent_words(vocals, asr, c), c)
+        if "overlap" in c:
+            from .overlap import refine
+
+            final["lines"] = refine(
+                vocals, root, final["lines"], dict(c, language=final["language"])
+            )
+        return final
+
+    extra = []
+    if "overlap" in c:
+        from .overlap import VERSION
+
+        extra = [VERSION, c["overlap"], digest(root / "mix.wav")]
     timed = stage(
         "timed",
         [
             REPAIR_VERSION,
+            *extra,
             digest(root / "asr.json"),
             digest(root / "first_pass.state.json"),
             digest(vocals),
@@ -172,7 +193,7 @@ def process(p, mode="run", online=False, c=C, *, refs=None):
                 for key in ("loop_min_words", "loop_max_diversity", "retry_window")
             },
         ],
-        lambda: clean_output(vocals, trim_silent_words(vocals, asr, c), c),
+        finish,
     )
     export(root / "blind", reflow(timed["lines"], c))
     if mode == "infer":

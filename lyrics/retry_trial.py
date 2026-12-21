@@ -1,4 +1,4 @@
-"""Evaluate a second-pass energy threshold against a frozen validation winner."""
+"""Evaluate optional decoding stages against a frozen validation winner."""
 
 import shutil
 
@@ -23,10 +23,11 @@ def compare_retry(root, name):
     tuned, beam = original["tuned"], original["beam"]
     cfg = settings_for(trial, spec, tuned, beam)
     expected = dict(decision["controls"], retry_relative_db=spec["retry_relative_db"])
-    if "retry_break_seconds" in spec:
-        expected["retry_break_seconds"] = spec["retry_break_seconds"]
+    for key in ("retry_break_seconds", "overlap"):
+        if key in spec:
+            expected[key] = spec[key]
     if controls(cfg) != expected:
-        raise ValueError("Only the recovery threshold may change")
+        raise ValueError("Unrelated model or inference settings changed")
     prepare(root, trial)
     if tuned:
         dest = trial / "best.pt"

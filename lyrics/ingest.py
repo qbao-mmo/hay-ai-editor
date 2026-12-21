@@ -6,9 +6,14 @@ import time
 import unicodedata
 import urllib.parse
 import urllib.request
+from dataclasses import dataclass
+from decimal import Decimal
 from difflib import SequenceMatcher
 
 import certifi
+from rapidfuzz.distance import Levenshtein
+
+INGEST_VERSION = "metadata-lrc-agreement-v2"
 
 
 def norm(s):
@@ -32,22 +37,31 @@ def base_title(title):
     return prefix.rstrip("[( -–—|") or title
 
 
-def identity(name, tags):
-    tags = {k.lower(): v for k, v in tags.items()}
-    raw = unicodedata.normalize("NFC", name.replace("_", " "))
+def clean_title(value):
+    raw = unicodedata.normalize("NFC", value.replace("_", " "))
+    # HD and similar labels must not match inside a word such as Birthday.
     raw = re.sub(
-        r"(?i)\s*[\[(]?(?:official\s*(?:music\s*)?(?:video|mv|audio)|lyrics? video|4k|1080p|hd|official lyrics?|mv chính thức)[\])]?",
+        r"(?i)[\[(]?(?<!\w)(?:official\s*(?:music\s*)?(?:video|mv|audio)|lyrics? video|4k|1080p|hd|official lyrics?|mv chính thức)(?!\w)[\])]?",
         " ",
         raw,
     )
-    parts = re.split(r"\s+[-–—|]\s+", raw.strip(), maxsplit=1)
+    return " ".join(raw.split()).strip(" -|")
+
+
+def identity(name, tags):
+    tags = {k.lower(): v for k, v in tags.items()}
+    raw = clean_title(name)
+    parts = re.split(r"\s+[-–—|]\s+", raw, maxsplit=1)
     if len(parts) == 2 and (
         not variant.search(parts[1]) or base_title(parts[1]) != parts[1]
     ):
         artist, title = parts
     else:
         artist, title = "", raw
-    return tags.get("artist") or artist.strip(), tags.get("title") or title.strip(" -|")
+    artist = (tags.get("artist") or "").strip() or artist
+    return unicodedata.normalize("NFC", artist), clean_title(
+        tags.get("title") or ""
+    ) or title
 
 
 def select_language(meta, c):
@@ -110,14 +124,31 @@ def ingest(p, d):
     }
 
 
+_OFFSET = re.compile(r"\[offset:\s*([+-]?\d{1,12})\s*\]", re.IGNORECASE)
+_TIME = re.compile(r"\[(\d{1,6}):([0-5]?\d(?:\.\d+)?)\]")
+_WORD_TIME = re.compile(r"<\d{1,6}:[0-5]?\d(?:\.\d+)?>")
+_BAD_TIME = re.compile(r"[\[<]\s*(?:[+-]?\d+\s*[:.,]|:\d+|offset\b)", re.IGNORECASE)
+
+
 def parse(text):
+    """Read plain lyrics or LRC. Positive global offsets advance the display."""
+    offsets = _OFFSET.findall(text)
+    if len(offsets) > 1:
+        raise ValueError("Multiple LRC offsets")
+    advance = Decimal(offsets[0]) / 1000 if offsets else 0
     rows = []
-    for line in text.splitlines():
-        times = re.findall(r"\[(\d+):(\d+(?:\.\d+)?)\]", line)
-        s = re.sub(r"\[.*?\]|<\d+:\d+(?:\.\d+)?>", "", line).strip()
+    for number, line in enumerate(_OFFSET.sub("", text).splitlines(), 1):
+        times = _TIME.findall(line)
+        plain = _WORD_TIME.sub("", _TIME.sub("", line))
+        if _BAD_TIME.search(plain):
+            raise ValueError(f"Malformed LRC timestamp at line {number}")
+        s = re.sub(r"\[.*?\]", "", plain).strip()
         if not norm(s):
             continue
-        for t in [60 * int(a) + float(b) for a, b in times] or [None]:
+        starts = [float(60 * int(a) + Decimal(b) - advance) for a, b in times]
+        if starts and min(starts) < 0:
+            raise ValueError(f"LRC offset precedes audio at line {number}")
+        for t in starts or [None]:
             rows.append({"start": t, "text": unicodedata.normalize("NFC", s)})
     if rows and all(r["start"] is not None for r in rows):
         rows.sort(key=lambda r: r["start"])
@@ -166,12 +197,21 @@ def search(params, c):
     ]
 
 
-def variants(item):
+def variants(item, errors=None):
     """A malformed LRC must not hide valid plain lyrics from the same result."""
     for field in ("syncedLyrics", "plainLyrics"):
         text = item.get(field)
         if isinstance(text, str):
-            lines = parse(text)
+            try:
+                lines = parse(text)
+                if field == "syncedLyrics" and any(
+                    row["start"] is None for row in lines
+                ):
+                    raise ValueError("Missing LRC timestamp")
+            except ValueError as exc:
+                if errors is not None:
+                    errors.append(f"lrclib:{item['id']} {field}: {exc}")
+                continue
             if lines:
                 yield lines, all(r["start"] is not None for r in lines)
 
@@ -229,6 +269,25 @@ def read_lyrics(path):
     return "\n".join(lines)
 
 
+@dataclass
+class _Candidate:
+    source: str
+    lines: list
+    score: float
+    issues: list
+
+    @property
+    def synced(self):
+        return all(row["start"] is not None for row in self.lines)
+
+    @property
+    def priority(self):
+        return not self.issues, not self.issues and self.synced, self.score
+
+    def tokens(self):
+        return norm(" ".join(row["text"] for row in self.lines)).split()
+
+
 def discover(p, meta, c, online, refs=None):
     flags = ["version"] if variant.search(meta["name"] + " " + meta["title"]) else []
 
@@ -247,24 +306,45 @@ def discover(p, meta, c, online, refs=None):
 
     options = []
     errors = []
+    conflicts = {}
+
+    def disagrees(first, second):
+        similarity = Levenshtein.normalized_similarity(first.tokens(), second.tokens())
+        if similarity >= c["min_similarity"]:
+            return False
+        key = first.source, second.source, second.synced
+        conflicts[key] = {
+            "reference": first.source,
+            "candidate": second.source,
+            "synced": second.synced,
+            "similarity": similarity,
+        }
+        return True
+
     for side in sidecars(p) if refs is None else refs:
         try:
             lines = parse(read_lyrics(side))
         except (OSError, ValueError) as exc:
-            errors.append(str(exc))
+            errors.append(f"{side.name}: {exc}")
             continue
         if lines:
             issues = validate(lines)
-            options.append(
-                (
-                    0.0 if issues else 1.0,
-                    all(r["start"] is not None for r in lines),
-                    str(side),
-                    lines,
-                    issues,
-                )
-            )
-    if online and not any(not o[-1] and o[1] for o in options):
+            if side.suffix.lower() == ".lrc" and not any(
+                r["start"] is not None for r in lines
+            ):
+                issues.append("timing")
+            options.append(_Candidate(str(side), lines, 0.0 if issues else 1.0, issues))
+    # Compare only otherwise usable sources. A bad timestamp or a promo should
+    # not disqualify a clean fallback, and metadata alone cannot verify a lyric.
+    local = max(
+        (o for o in options if not o.issues), key=lambda o: o.priority, default=None
+    )
+    if local:
+        for other in options:
+            if other is not local and not other.issues:
+                disagrees(local, other)
+    local_conflict = bool(conflicts)
+    if online and not (local and local.synced):
         queries = [
             {"track_name": meta["title"], "artist_name": meta["artist"]},
             {"q": meta["title"]},
@@ -279,17 +359,21 @@ def discover(p, meta, c, online, refs=None):
                     if params.get("q") == base and base != meta["title"]:
                         value, _ = score(dict(meta, title=base), item, c)
                         issues.append("alternate recording")
-                    for lines, synced in variants(item):
-                        options.append(
-                            (
-                                value,
-                                synced,
-                                f"lrclib:{item['id']}",
-                                lines,
-                                issues + validate(lines),
-                            )
+                    for lines, _ in variants(item, errors):
+                        candidate = _Candidate(
+                            f"lrclib:{item['id']}",
+                            lines,
+                            value,
+                            issues + validate(lines),
                         )
-                if any(not o[-1] and o[1] for o in options):
+                        if (
+                            local
+                            and not candidate.issues
+                            and disagrees(local, candidate)
+                        ):
+                            candidate.issues.append("source conflict")
+                        options.append(candidate)
+                if any(not o.issues and o.synced for o in options):
                     break
             except (OSError, ValueError, KeyError, TypeError) as exc:
                 errors.append(str(exc))
@@ -300,14 +384,24 @@ def discover(p, meta, c, online, refs=None):
             "flags": flags + ["missing"],
             "lines": [],
             "errors": errors,
+            "conflicts": [],
         }
-    value, _sync, source, lines, issues = max(
-        options, key=lambda o: (not o[-1], o[1] if not o[-1] else False, o[0])
-    )
+    selected = max(options, key=lambda o: o.priority)
+    if not local and not selected.issues:
+        for other in options:
+            if other is not selected and not other.issues:
+                disagrees(selected, other)
+    value = selected.score
+    # A matching synced candidate can still win after an earlier bad lookup.
+    # Without corroboration, retain the local text for manual review.
+    if conflicts and (local_conflict or not local or selected is local):
+        flags.append("source conflict")
+        value = min(value, min(entry["similarity"] for entry in conflicts.values()))
     return {
-        "source": source,
+        "source": selected.source,
         "score": value,
-        "flags": flags + issues,
-        "lines": lines,
+        "flags": flags + selected.issues,
+        "lines": selected.lines,
         "errors": errors,
+        "conflicts": list(conflicts.values()),
     }
