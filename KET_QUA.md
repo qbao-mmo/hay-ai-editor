@@ -298,3 +298,7 @@ Với tiếng Việt, cả bốn phép thử đều không khớp đơn vị nà
 ## Cập nhật lần 25 · Tạo lại gói nghe thử
 
 Đã bổ sung lệnh lyrics.listen để tạo ZIP ngoại tuyến trực tiếp từ các tệp đã chấm. Kiểm tra lại trên ba bài gồm hai bài giữ riêng và một bài phát triển. Sáu WAV và mười hai tệp lời, phụ đề khớp từng byte với gói đã gửi. Ba trang có 34, 53 và 50 câu. Kiểm tra cú pháp JavaScript và toàn vẹn ZIP đều đạt. Không thay đổi mô hình hoặc điểm số.
+
+## Cập nhật lần 26 · Kiểm tra chéo điểm lời
+
+Đã kiểm tra lại nhóm bài, PCM, mã băm giọng tách và lời tham chiếu của hai bài giữ riêng, đọc lại bốn định dạng xuất rồi tính khoảng cách chỉnh sửa bằng quy hoạch động trực tiếp. Kết quả khớp với RapidFuzz, gồm 72/363 lỗi tiếng Anh và 154/454 lỗi tiếng Việt. Đây là kiểm tra chéo phép tính trên cùng hai bài. Chưa có bản thu mới trong thư mục tiếp nhận để chấm độc lập.
