@@ -100,6 +100,25 @@ def anchors(lines, hyp, c):
     return result
 
 
+def checked_alignment(folder, song):
+    """Do not cut new vocals against timestamps from an older file or language."""
+    complete = folder / "alignment/complete.json"
+    if not complete.is_file():
+        raise ValueError("Incomplete song alignment")
+    vocal_hash, settings, _ = read(complete)
+    if digest(folder / "vocals.wav") != vocal_hash:
+        raise ValueError("Vocals changed after alignment")
+    separation = folder / "separation.state.json"
+    if separation.is_file() and read(separation)[0][:16] != song["id"]:
+        raise ValueError("Separation belongs to a different recording")
+    if digest(folder / "reference.txt") != song["reference_sha256"]:
+        raise ValueError("Changed source")
+    prediction = read(folder / "alignment/asr.json")
+    if any(item.get("language") != song["language"] for item in (settings, prediction)):
+        raise ValueError("Alignment language mismatch")
+    return prediction["lines"]
+
+
 def generate(root, c, partial=False):
     data = []
     stats = []
@@ -111,10 +130,8 @@ def generate(root, c, partial=False):
         d = root / row["id"]
         if partial and not (d / "alignment/complete.json").exists():
             continue
-        if digest(d / "reference.txt") != row["reference_sha256"]:
-            raise ValueError("Changed source")
+        hyp = checked_alignment(d, row)
         lines = parse((d / "reference.txt").read_text())
-        hyp = read(d / "alignment/asr.json")["lines"]
         score = evaluate(lines, hyp, C["tolerance"])
         rows = anchors(lines, hyp, c)
         used = {i for r in rows for i in range(r["lines"][0], r["lines"][1] + 1)}

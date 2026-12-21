@@ -61,3 +61,50 @@ class Engines(unittest.TestCase):
             with self.assertRaises(ValueError):
                 prepare_language(root, root / "dest", "vi")
             self.assertFalse((root / "dest").exists())
+
+    def test_reject_alignment_after_voice_or_language_change(self):
+        from lyrics.common import digest
+        from lyrics.pilot_data import checked_alignment
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "alignment").mkdir()
+            ref = folder / "reference.txt"
+            wav = folder / "vocals.wav"
+            ref.write_text("xin chào")
+            wav.write_bytes(b"first")
+            song = {"language": "vi", "id": "a" * 16, "reference_sha256": digest(ref)}
+            with self.assertRaisesRegex(ValueError, "Incomplete"):
+                checked_alignment(folder, song)
+            save(
+                folder / "alignment/complete.json",
+                [digest(wav), {"language": "vi"}, ""],
+            )
+            save(folder / "alignment/asr.json", {"language": "vi", "lines": []})
+            self.assertEqual(checked_alignment(folder, song), [])
+            with self.assertRaisesRegex(ValueError, "language"):
+                checked_alignment(folder, dict(song, language="en"))
+            wav.write_bytes(b"second")
+            with self.assertRaisesRegex(ValueError, "Vocals changed"):
+                checked_alignment(folder, song)
+
+    def test_language_detection_does_not_use_folder_language(self):
+        from lyrics.language_check import measure
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            key = "a" * 16
+            song = root / key
+            song.mkdir()
+            cfg = engine_config("auto")
+            save(root / "songs.json", [{"id": key, "language": "vi"}])
+            save(song / "metadata.json", {"title": "Track"})
+            save(song / "separation.state.json", [key, cfg["separator"]])
+            (song / "vocals.wav").write_bytes(b"audio")
+            with patch(
+                "lyrics.language_check.detect_song_language",
+                return_value={"language": "en"},
+            ) as detect:
+                result = measure(root, cfg)
+                detect.assert_called_once_with(song / "vocals.wav", "auto", cfg)
+                self.assertEqual(result["counts"]["vi"], {"correct": 0, "total": 1})

@@ -346,3 +346,13 @@ So với bộ dùng chung lần 23, bài tiếng Anh giảm 5 lỗi. Bài Việt
 Đây là các bài kiểm tra đã chấm nhiều lần. Khi đo, ngôn ngữ được chỉ định từ đầu. Điểm gộp không đo khả năng tự phát hiện ngôn ngữ. Chưa có LRC đã nghe duyệt cho hai bài để chấm thời gian. Đã đọc lại các tệp xuất và tạo gói nghe HAY-Viet-Anh.zip trên máy, gồm 41 đoạn lệch tiếng Anh và 51 đoạn lệch tiếng Việt. Các tệp riêng không được đưa lên Git.
 
 Đã chạy trọn quy trình Qt ẩn bốn lần, chọn thủ công từng ngôn ngữ rồi chọn tự động trên hai trích đoạn xác thực. Tự chọn nhận đúng hai ngôn ngữ. TXT, SRT và hai định dạng LRC trùng từng byte với chế độ chọn tay cho từng đoạn. Các dự án lưu và mở lại được. Kết quả 2/2 đoạn ngắn chưa thể dùng làm tỷ lệ phát hiện ngôn ngữ trên toàn bộ nhạc mới.
+
+## Cập nhật lần 29 · Kiểm tra tự chọn trên 10 bản thu
+
+Chế độ tự chọn đã chọn đúng **5/5 bài Việt và 5/5 bài Anh** trong đợt này. Mỗi bản thu dùng ba đoạn giọng mạnh, tối đa 30 giây mỗi đoạn. Ba tên bài có gợi ý tiếng Việt. Khi chỉ so tổng xác suất âm thanh giữa hai ngôn ngữ trước khi cộng gợi ý, cả 10 lựa chọn đều giữ nguyên. Phép đo sử dụng cả hai bản thu có lời Word lệch phiên bản, vì chỉ đối chiếu ngôn ngữ. Không dùng hai bản lời lệch để chấm WER hoặc huấn luyện.
+
+Đây là phép thử chọn một trong hai ngôn ngữ trên những bài đã có. **Điểm lời vẫn là 72,83% trên hai bài giữ riêng**, với ngôn ngữ chỉ định. Chưa có đủ dữ liệu để suy rộng kết quả tự chọn cho bài mới hoặc bài song ngữ. Độ chính xác thời gian vẫn cần LRC do người nghe xác minh.
+
+Đã tải lại commit 29e7a88 từ GitHub vào thư mục trống, không có runs hay versions. Dùng môi trường Python và trọng số có sẵn trên Mac. Một lần chạy --engine auto với hai trích đoạn xác thực đã tự chuyển từ tiếng Anh sang tiếng Việt. Tám tệp TXT, SRT và LRC đều khớp từng byte với hai lần chọn tay. Đây là kiểm tra mã nguồn tải về trên cùng máy, chưa thử cài thư viện trên máy mới.
+
+Bổ sung kiểm tra liên kết giữa bản thu, giọng tách, ngôn ngữ và mốc trước khi cắt đoạn học. Cả tám bản ghi ngoài tập kiểm tra khớp trạng thái đã lưu. Hai bản ghi bị cách ly vẫn không thuộc tập học. 80 kiểm thử đạt. Ruff không báo lỗi.

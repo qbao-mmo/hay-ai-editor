@@ -283,3 +283,9 @@ Dùng `python -m lyrics.specialist train vi` hoặc `python -m lyrics.specialist
 Danh sách mới do lyrics.holdout tạo lưu SHA-256 của cả âm thanh và lời. Nếu tạo danh sách bị gián đoạn hoặc thất bại, .test.jsonl.pending chặn việc dùng nhầm danh sách cũ. Sửa cặp tệp rồi chạy lại lệnh chuẩn bị. Trong benchmark.json, input_integrity bằng pinned khi mọi cặp có mã băm từ đầu, unpinned với danh sách cũ chưa có mã băm, hoặc mixed khi có cả hai. Hệ thống kiểm tra lại toàn bộ tệp trước khi công bố điểm.
 
 Tệp LRC có thể khai báo offset tính bằng mili giây. Số dương hiển thị sớm hơn. Mốc sai định dạng hoặc bị đẩy về thời điểm âm cần kiểm tra lại. Nếu lời tìm được khác lời cục bộ, xem conflicts trong pair.json. Cờ source conflict yêu cầu nghe duyệt trước khi dùng dữ liệu làm đáp án.
+
+### Kiểm tra tính năng tự chọn bộ nhận diện
+
+Sau khi nhập và tách giọng cho cả đợt, chạy `python -m lyrics.language_check`. Lệnh này sử dụng giọng tách và gợi ý từ tên tệp như khi chạy --engine auto. Sau khi đã dự đoán, chương trình mới so với ngôn ngữ trong danh sách bài. Tệp language-check.json trong thư mục đợt ghi từng lần lấy mẫu và số bài chọn đúng. Không dùng phép đo này để suy ra độ chính xác của lời hoặc thời gian.
+
+Khi tạo lại các đoạn huấn luyện, nếu giọng tách hoặc ngôn ngữ đã thay đổi sau khi căn lời, hãy chạy lại `python -m lyrics.batch alignment` trước khi tạo manifest. Chương trình sẽ từ chối dùng mốc căn của bản cũ.
