@@ -79,13 +79,30 @@ def match(rows, reference, c):
     return result
 
 
-def refine(folder, reference, c):
-    asr = read(folder / "asr.json")
+def refine(folder, reference, c, *, asr_path=None, output="assisted", parts=None):
+    asr_path = asr_path or folder / "asr.json"
+    asr = read(asr_path)
     ref = parse(reference.read_text(encoding="utf-8-sig"))
-    out = folder / "assisted"
+    out = folder / output
     out.mkdir(exist_ok=True)
-    result = match(asr["lines"], ref, c)
-    identity = [digest(folder / f) for f in ("asr.json", "vocals.wav")] + [
+    if parts:
+        result = []
+        i = j = 0
+        for part in parts:
+            n, m = part["segments"], part["references"]
+            block = match(asr["lines"][i : i + n], ref[j : j + m], c)
+            for r in block:
+                if r["source"] == "reference":
+                    r["segments"] = [i + k for k in r["segments"]]
+                    r["line"] += j
+            result.extend(block)
+            i += n
+            j += m
+        if i != len(asr["lines"]) or j != len(ref):
+            raise ValueError("Unaccounted recording sections")
+    else:
+        result = match(asr["lines"], ref, c)
+    identity = [digest(asr_path), digest(folder / "vocals.wav")] + [
         digest(reference),
         c["model"],
         c["reference"],

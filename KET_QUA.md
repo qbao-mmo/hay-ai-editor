@@ -110,3 +110,14 @@ Chưa triển khai LoRA small làm mặc định. Không thể chấm mốc th�
 Điểm gộp tăng từ 70,13% lên 70,38% trên 817 đơn vị sau chuẩn hóa. Mức tăng do tinh chỉnh là 2 phép sửa, tương đương khoảng 0,24 điểm phần trăm tính trước khi làm tròn. Phần lớn chênh lệch so với small đã có ở mô hình medium gốc. Thử nghiệm dùng cùng giọng tách, chỉ định ngôn ngữ, beam 1 và GPU Apple cho hai phiên bản. Không có bài nào đúng toàn bộ. Chưa đo được mốc thời gian do thiếu LRC chuẩn.
 
 Giữ nguyên mô hình mặc định. Dùng cờ --pilot-backbone để thử medium đã tinh chỉnh. Đã xác minh cả hai adapter trên video mẫu và 23 kiểm thử tự động đạt. Có thể dùng trang review-document.html trên máy để đánh dấu thời gian từng câu từ Word mà không xem dự đoán. Các tệp đã đánh dấu cần được người nghe kiểm tra trước khi dùng.
+
+## Cập nhật lần 12 · Đối chiếu hai cặp đã cách ly
+
+Đã thử tra cứu theo tên bài và nghệ sĩ thay thế, so sánh với các đoạn giọng có sẵn rồi căn lại trên WAV cục bộ. Khi một kết quả có cả LRC lỗi và văn bản hợp lệ, bước tìm lời có thể dùng văn bản của cùng nguồn.
+
+| Bản thu | Phần giọng nhận diện | Tương đồng văn bản | Đoạn dùng lời tham khảo | Đoạn giữ ASR |
+|---|---:|---|---:|---:|
+| Bản ghép | 2 | 80,69% và 72,01% | 50 | 8 |
+| Bản còn lại | 1 | 77,11% | 62 | 6 |
+
+Đã kiểm tra 126 đoạn xuất ra, không có thời lượng âm, đoạn chồng nhau hay mốc từ ngoài câu. Đã xuất cả hai trang nghe duyệt và bốn định dạng lời cho mỗi bản. 26 kiểm thử đạt. Các điểm trên đo mức khớp với kết quả nhận diện đã có, không đo độ chính xác trên tập độc lập. Cả hai bản vẫn cách ly, chưa thay đổi checkpoint hoặc số liệu ở lần 11.

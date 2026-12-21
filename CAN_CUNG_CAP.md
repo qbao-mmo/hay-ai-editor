@@ -24,3 +24,7 @@ Mỗi bài đặt hai tệp cùng tên, ví dụ `Ca sĩ - Tên bài (FG Remix).
 - Ưu tiên sửa hai cặp tiếng Anh đang bị cách ly. Tên bài ghi trong runs/batch10/BAO_CAO.md trên máy. Chỉ cần thay bản thu hoặc lời để hai tệp cùng phiên bản.
 - Để chấm thời gian, ưu tiên LRC có mốc đầu câu đã nghe kiểm tra cho hai bài giữ riêng. Nếu chỉ có TXT hoặc Word vẫn có thể đánh giá lời.
 - Để kiểm tra phiên bản tiếp theo sau khi đã xem kết quả, cần thêm bài chưa dùng trong các lượt trước. Ưu tiên mỗi ngôn ngữ ít nhất một bản thu kèm lời chính xác. Chỉ cần một trong WAV, MP3 hoặc video cho mỗi bài.
+
+## Sau khi đối chiếu hai cặp lệch lời
+
+Đã có bản nháp để nghe duyệt trên máy cho cả hai cặp. Có thể dùng trang review-recheck.html trong thư mục từng bản ghi, sửa và lưu LRC. Không cần gửi lại WAV nếu đúng bản phối đang dùng. Với bài ghép, giữ đủ hai phần và khoảng nhạc giữa bài. Hai bài kiểm tra vẫn cần LRC có mốc người nghe xác nhận độc lập.

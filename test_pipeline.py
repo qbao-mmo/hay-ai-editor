@@ -442,3 +442,90 @@ class Pipeline(unittest.TestCase):
         rows = json.loads(source.split("const rows=", 1)[1].split(";\n", 1)[0])
         self.assertEqual([r["text"] for r in rows], ["câu một", "câu hai"])
         self.assertTrue(all(r["start"] is None and r["end"] is None for r in rows))
+
+    def test_bad_synced_result_keeps_plain_fallback(self):
+        from lyrics.ingest import discover
+
+        meta = {"name": "Song", "title": "Song", "artist": "Singer", "duration": 10}
+        item = {
+            "id": 1,
+            "artistName": "Singer",
+            "trackName": "Song",
+            "duration": 10,
+            "syncedLyrics": "[00:30]wrong",
+            "plainLyrics": "actual line",
+        }
+        with patch("lyrics.ingest.search", return_value=[item]):
+            found = discover(self.root / "Song.wav", meta, C, True)
+        self.assertEqual(found["lines"], parse("actual line"))
+        self.assertEqual(found["flags"], [])
+
+    def test_medley_review_is_offline_resumable_and_separate(self):
+        from lyrics.recheck import recheck
+
+        folder = self.root
+        silence(folder / "vocals.wav")
+        save(folder / "reference.txt", "original")
+        save(folder / "metadata.json", {"title": "medley"})
+        rows = [
+            {"text": "one two three", "start": 1, "end": 3},
+            {"text": "four five six", "start": 55, "end": 57},
+        ]
+        save(folder / "timed.json", {"language": "en", "lines": rows})
+        c = dict(C, recheck=dict(C["recheck"], min_words=3))
+        hints = [["A", "X"], ["B", "Y"]]
+        choices = [
+            [
+                {
+                    "id": i,
+                    "artistName": a,
+                    "trackName": t,
+                    "syncedLyrics": "[00:01]" + rows[i]["text"],
+                }
+            ]
+            for i, (a, t) in enumerate(hints)
+        ]
+        with patch("lyrics.recheck.search", side_effect=choices):
+            first = recheck(folder, hints, c, online=True)
+        self.assertEqual(len(first["parts"]), 2)
+        self.assertTrue(first["draft"] and first["review_required"])
+        self.assertEqual(
+            (folder / "recheck/draft.txt").read_text(), "one two three\nfour five six\n"
+        )
+        with (
+            patch("lyrics.recheck.search", side_effect=AssertionError),
+            patch(
+                "lyrics.reference.align",
+                side_effect=lambda _, r, *args: [dict(r[0], words=[])],
+            ) as align,
+        ):
+            self.assertEqual(first, recheck(folder, hints, c, align=True))
+            self.assertEqual(align.call_count, 2)
+            recheck(folder, hints, c, align=True)
+            self.assertEqual(align.call_count, 2)
+        aligned = read(folder / "recheck/aligned.json")
+        self.assertEqual([r["start"] for r in aligned], [1, 55])
+        self.assertEqual([r["line"] for r in aligned], [1, 2])
+        self.assertFalse((folder / "approved.json").exists())
+        self.assertFalse((folder / "aligned.json").exists())
+        self.assertEqual((folder / "reference.txt").read_text(), "original")
+        save(
+            folder / "timed.json",
+            {"language": "en", "lines": [dict(rows[0], text="another unrelated song")]},
+        )
+        self.assertFalse(recheck(folder, hints, c)["draft"])
+        self.assertFalse((folder / "review-recheck.html").exists())
+        self.assertFalse((folder / "recheck/draft.txt").exists())
+
+    def test_long_instrumental_alone_does_not_imply_medley(self):
+        from lyrics.recheck import choose
+
+        rows = [
+            {"text": "a b c", "start": 1, "end": 3},
+            {"text": "a b c", "start": 45, "end": 47},
+        ]
+        item = {"artist": "x", "title": "y", "lines": rows, "synced": False}
+        cfg = dict(C["recheck"], min_words=3)
+        result = choose(rows, {("a", "b", "c"): item}, cfg)
+        self.assertEqual(len(result), 1)
+        self.assertFalse(result[0]["accepted"])

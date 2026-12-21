@@ -20,7 +20,8 @@ def build(folder, source, c):
         rows = reflow(read(folder / "timed.json")["lines"], c)
     else:
         rows = read(
-            (folder / "assisted" if source == "assisted" else folder) / "aligned.json"
+            (folder / source if source in {"assisted", "recheck"} else folder)
+            / "aligned.json"
         )
     if not rows:
         raise ValueError("No lines for review")
@@ -49,6 +50,8 @@ def build(folder, source, c):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("folder", type=Path)
-    parser.add_argument("source", choices=["blind", "assisted", "synced", "document"])
+    parser.add_argument(
+        "source", choices=["blind", "assisted", "synced", "document", "recheck"]
+    )
     args = parser.parse_args()
     print(build(args.folder, args.source, C))

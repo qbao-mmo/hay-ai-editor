@@ -146,6 +146,36 @@ def score(meta, item, c):
     return value, flags
 
 
+def search(params, c):
+    url = (
+        c["endpoint"]
+        + "?"
+        + urllib.parse.urlencode({k: v for k, v in params.items() if v})
+    )
+    req = urllib.request.Request(url, headers={"User-Agent": "HAY-AI-Editor/3.36"})
+    with urllib.request.urlopen(
+        req,
+        context=ssl.create_default_context(cafile=certifi.where()),
+        timeout=c["timeout"],
+    ) as response:
+        items = json.load(response)
+    if not isinstance(items, list):
+        raise TypeError("Expected a list of lyric matches")
+    return [
+        item for item in items if isinstance(item, dict) and item.get("id") is not None
+    ]
+
+
+def variants(item):
+    """A malformed LRC must not hide valid plain lyrics from the same result."""
+    for field in ("syncedLyrics", "plainLyrics"):
+        text = item.get(field)
+        if isinstance(text, str):
+            lines = parse(text)
+            if lines:
+                yield lines, all(r["start"] is not None for r in lines)
+
+
 def discover(p, meta, c, online):
     flags = ["version"] if variant.search(meta["name"] + " " + meta["title"]) else []
 
@@ -189,40 +219,21 @@ def discover(p, meta, c, online):
             queries.append({"q": base})
         for params in queries:
             try:
-                url = (
-                    c["endpoint"]
-                    + "?"
-                    + urllib.parse.urlencode({k: v for k, v in params.items() if v})
-                )
-                req = urllib.request.Request(
-                    url, headers={"User-Agent": "HAY-AI-Editor/3.36"}
-                )
-                with urllib.request.urlopen(
-                    req,
-                    context=ssl.create_default_context(cafile=certifi.where()),
-                    timeout=c["timeout"],
-                ) as response:
-                    items = json.load(response)
-                for item in items:
-                    lines = parse(
-                        item.get("syncedLyrics") or item.get("plainLyrics") or ""
-                    )
-                    if not lines:
-                        continue
+                for item in search(params, c):
                     value, issues = score(meta, item, c)
                     if params.get("q") == base and base != meta["title"]:
                         value, _ = score(dict(meta, title=base), item, c)
                         issues.append("alternate recording")
-                    issues += validate(lines)
-                    options.append(
-                        (
-                            value,
-                            bool(item.get("syncedLyrics")),
-                            f"lrclib:{item['id']}",
-                            lines,
-                            issues,
+                    for lines, synced in variants(item):
+                        options.append(
+                            (
+                                value,
+                                synced,
+                                f"lrclib:{item['id']}",
+                                lines,
+                                issues + validate(lines),
+                            )
                         )
-                    )
                 if any(not o[-1] and o[1] for o in options):
                     break
             except (OSError, ValueError, KeyError, TypeError) as exc:

@@ -83,3 +83,9 @@ retry_window = 10
 max_pair_wer = 0.85
 min_pair_lines = 3
 second_lr = 0.00002
+
+[recheck]
+gap = 35.0
+min_words = 35
+min_similarity = 0.55
+split_gain = 0.10

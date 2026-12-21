@@ -126,3 +126,15 @@ Dùng cùng manifest đã tạo. Chạy `python -m lyrics.selection --backbone` 
 ### Duyệt lời Word và tự đánh dấu mốc
 
 Mỗi thư mục của bản ghi nhập bằng songbook có trang review-document.html để nghe bản phối hoặc giọng tách với lời Word. Có thể tạo lại bằng `python -m lyrics.review runs/batch10/MA_BAN_GHI document`. Mọi mốc ban đầu đều để trống. Bật nhạc rồi bấm **Ghi mốc câu tiếp theo** khi bắt đầu từng câu. Xóa nội dung dòng thừa và bổ sung câu lặp còn thiếu. Kiểm tra mốc rồi bấm **Lưu LRC** trước khi đóng trang. LRC được tải về riêng và không thay đổi bản Word. Không đưa bài giữ riêng vào tập huấn luyện.
+
+### Đối chiếu lại khi lời sai phiên bản
+
+Sau infer hoặc batch alignment, chạy lệnh dưới đây cho một thư mục bản ghi. Thêm một cặp --candidate cho mỗi bài có thể có trong bản phối.
+
+```sh
+python -m lyrics.recheck runs/MA_BAN_GHI --candidate "Ca sĩ" "Tên bài" --online --align
+```
+
+Lệnh chỉ gửi nghệ sĩ và tên bài đến LRCLIB. Bỏ --online để đọc bộ nhớ đệm, thêm --refresh cùng --online để tra lại. Phần [recheck] trong config.toml đặt ngưỡng. Mỗi đoạn cần ít nhất 35 đơn vị nhận diện. Khi có khoảng trống từ 35 giây, chương trình so khớp cả bản và từng phần theo khoảng cách chỉnh sửa trên từ. Chỉ chia khi có ít nhất hai bài khác nhau, mọi phần đều đạt 0,55 và điểm gộp tăng tối thiểu 0,10. Đây là điểm tương đồng văn bản.
+
+Kết quả tra nằm trong recheck/report.json. Bản nháp đạt ngưỡng nằm trong recheck/draft.txt. Tùy chọn --align căn từng phần trên giọng của bản ghi, bỏ mốc của bản tra cứu, giữ nguyên đoạn nhận diện chưa khớp, xuất phụ đề và trang review-recheck.html. Mở trang đó để nghe và sửa từng câu. Không dùng trực tiếp bản nháp làm nhãn đã duyệt hoặc đáp án đánh giá. Lệnh giữ nguyên Word, reference.txt, bộ train và kết quả blind.
