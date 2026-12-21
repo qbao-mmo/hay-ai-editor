@@ -356,3 +356,7 @@ Chế độ tự chọn đã chọn đúng **5/5 bài Việt và 5/5 bài Anh** 
 Đã tải lại commit 29e7a88 từ GitHub vào thư mục trống, không có runs hay versions. Dùng môi trường Python và trọng số có sẵn trên Mac. Một lần chạy --engine auto với hai trích đoạn xác thực đã tự chuyển từ tiếng Anh sang tiếng Việt. Tám tệp TXT, SRT và LRC đều khớp từng byte với hai lần chọn tay. Đây là kiểm tra mã nguồn tải về trên cùng máy, chưa thử cài thư viện trên máy mới.
 
 Bổ sung kiểm tra liên kết giữa bản thu, giọng tách, ngôn ngữ và mốc trước khi cắt đoạn học. Cả tám bản ghi ngoài tập kiểm tra khớp trạng thái đã lưu. Hai bản ghi bị cách ly vẫn không thuộc tập học. 80 kiểm thử đạt. Ruff không báo lỗi.
+
+## Cập nhật lần 30 · Mốc hạn mức còn 5%
+
+Đã lưu hai bộ nhận diện và kiểm tra lại nguồn mốc thời gian. Chưa có bài hoặc LRC mới trong thư mục bổ sung. Hai LRC remix tiếng Việt có 14 và 50 mốc, đều gắn cờ khác phiên bản và quảng bá nên không đưa vào điểm thời gian. Hai bài giữ riêng từ Word vẫn thiếu mốc đã nghe duyệt. Điểm lời gần nhất là 72,83%. Đang đo lại bằng bộ tiếng Anh trên 7 Years với LRC phát triển 48 câu. Tệp nhạc và lời chỉ lưu trên máy.
