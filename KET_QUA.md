@@ -172,3 +172,5 @@ Kiểm tra tiếp trên cả bốn đầu ra tiếng Anh cho thấy chênh lệc
 | Gộp | 241/817 | 29,50% | 70,50% |
 
 Điểm TXT không đổi so với lần 15. Đã khắc phục sự khác biệt giữa lời dùng để chấm và lời xuất. Không huấn luyện lại trọng số, không dùng bài mới và chưa có mốc thời gian độc lập.
+
+Đã đọc lại 6 tệp LRC theo câu, LRC theo từ và SRT của hai bản thu sau sửa. Cả 6 trùng TXT sau chuẩn hóa, gồm 336 đơn vị Anh và 477 đơn vị Việt. Phép kiểm tra này chỉ xác minh nội dung xuất.
