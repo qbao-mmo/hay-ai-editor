@@ -1,0 +1,141 @@
+"""Measure decoding on full validation songs, without loading test lyrics."""
+
+import json
+from pathlib import Path
+
+from rapidfuzz.distance import Levenshtein
+
+from .audio import recover, transcribe, trim_silent_words
+from .batch import config, inference_settings
+from .common import C, digest, read, save
+from .ingest import parse
+from .loops import clean_output
+from .provenance import pcm_id
+from .sync import evaluate, reflow, tokens
+
+
+def validation_songs(root):
+    manifest = [
+        json.loads(s) for s in (root / "manifest.jsonl").read_text().splitlines()
+    ]
+    dev = {row["group"] for row in manifest if row["split"] == "train"}
+    val = {row["group"] for row in manifest if row["split"] == "validation"}
+    songs = read(root / "songs.json")
+    if (
+        not val
+        or val & dev
+        or any(r["split"] == "test" and r["group"] in val for r in songs)
+    ):
+        raise ValueError("Expected disjoint validation groups")
+    rows = [r for r in songs if r["group"] in val]
+    if len(rows) != len(val) or {r["group"] for r in rows} != val:
+        raise ValueError("Missing or ambiguous validation recordings")
+    for row in rows:
+        if any(
+            Path(m["audio"]).parts[0] != row["id"]
+            for m in manifest
+            if m["group"] == row["group"]
+        ):
+            raise ValueError("Unexpected validation recording")
+        pcm = pcm_id(root / row["id"] / "mix.wav")
+        if any(m["mix_pcm"] != pcm for m in manifest if m["group"] == row["group"]):
+            raise ValueError("Validation audio has changed")
+        d = root / row["id"]
+        if digest(d / "vocals.wav") != read(d / "alignment/complete.json")[0]:
+            raise ValueError("Validation stem has changed")
+    return rows
+
+
+def measure(truth, predictions):
+    a, b = tokens(truth), tokens(predictions)
+    edits = Levenshtein.editops(a, b)
+    result = evaluate(truth, predictions, C["tolerance"])
+    for op in ["replace", "insert", "delete"]:
+        result[op] = sum(edit.tag == op for edit in edits)
+    return result
+
+
+def current(path, identity, raw_digest=None):
+    if not path.is_file():
+        return False
+    saved = read(path)
+    if raw_digest is not None:
+        prior, saved = saved
+        if prior != raw_digest:
+            return False
+    saved[2] = inference_settings(saved[2])
+    return saved == identity
+
+
+def decode(root, out, c, song):
+    d = root / song["id"]
+    wav = d / "vocals.wav"
+    dest = out / str(c["beam"]) / song["id"]
+    dest.mkdir(parents=True, exist_ok=True)
+    identity = [digest(wav), digest(Path(c["adapter"])), inference_settings(c)]
+    state = dest / "state.json"
+    if not (dest / "raw.json").exists() or not current(state, identity):
+        state.unlink(missing_ok=True)
+        save(dest / "raw.json", transcribe(wav, c))
+        save(state, identity)
+        (dest / "asr.state.json").unlink(missing_ok=True)
+    raw = read(dest / "raw.json")
+    recovery = dest / "asr.state.json"
+    key = [digest(dest / "raw.json"), identity]
+    if not (dest / "asr.json").exists() or not current(recovery, identity, key[0]):
+        save(dest / "asr.json", recover(wav, raw, c))
+        save(recovery, key)
+    hyp = read(dest / "asr.json")
+    final = clean_output(wav, trim_silent_words(wav, hyp, c), c)
+    rows = reflow(final["lines"], c)
+    save(dest / "lines.json", rows)
+    if digest(d / "reference.txt") != song["reference_sha256"]:
+        raise ValueError("Changed validation reference")
+    truth = parse((d / "reference.txt").read_text())
+    return {
+        "id": song["id"],
+        "language": song["language"],
+        "raw": measure(truth, raw["lines"]),
+        "final": measure(truth, rows),
+    }
+
+
+def run(root):
+    trial = root / "backbone"
+    if digest(root / "manifest.jsonl") != digest(trial / "manifest.jsonl"):
+        raise ValueError("Validation manifest differs from the training run")
+    songs = validation_songs(root)
+    out = trial / "decoder-validation"
+    weights = trial / "best.pt"
+    info = read(trial / "validation.json")
+    if digest(weights) != info["adapter_sha256"]:
+        raise ValueError("Unverified model")
+    base = dict(config(str(weights)), model=info["model"])
+    report = []
+    for beam in C["validation_decode"]["beams"]:
+        results = []
+        for song in songs:
+            print("validation", beam, song["language"], flush=True)
+            item = decode(
+                root, out, dict(base, beam=beam, language=song["language"]), song
+            )
+            results.append(item)
+            print(item, flush=True)
+        n = sum(r["final"]["reference_words"] for r in results)
+        edits = sum(
+            r["final"][op] for r in results for op in ("insert", "delete", "replace")
+        )
+        report.append(
+            {
+                "beam": beam,
+                "words": n,
+                "edits": edits,
+                "wer": edits / n,
+                "songs": results,
+            }
+        )
+        save(out / "scores.json", {"adapter_sha256": digest(weights), "trials": report})
+
+
+if __name__ == "__main__":
+    run(Path(C["batch"]["output"]))

@@ -132,3 +132,17 @@ Giữ nguyên mô hình mặc định. Dùng cờ --pilot-backbone để thử m
 | Tiếng Việt | 18 giây | 5 | 5 |
 
 Hai lần chạy đều đạt. Đây là kiểm tra đường đi của dữ liệu và khả năng đọc tệp, không chứng minh lời hoặc thời gian từng câu chính xác. Chưa thử kết xuất video hoàn chỉnh trong giao diện. Mô hình mặc định không đổi.
+
+## Cập nhật lần 14 · So sánh cách giải mã trên validation
+
+Giữ nguyên checkpoint Medium + LoRA, chạy toàn bộ hai bài validation gồm 900 đơn vị theo lời Word. Mỗi cấu hình dùng cùng bản tách giọng, ngôn ngữ và quy tắc chuẩn hóa. Đếm số phép sửa tối thiểu sau khi xuất dòng theo từ. Các bài này được dùng để chọn mô hình và điều chỉnh bộ lọc. Điểm dưới đây không thay thế kết quả kiểm tra ở lần 11.
+
+| Cấu hình | WER Anh | WER Việt | Số phép sửa | WER gộp |
+|---|---:|---:|---:|---:|
+| Beam 1 trước và sau lọc bổ sung | 24,02% | 34,62% | 263 | 29,22% |
+| Beam 5 trước lọc bổ sung | 32,31% | 35,29% | 304 | 33,78% |
+| Beam 5 sau lọc bổ sung | 27,07% | 35,29% | 280 | 31,11% |
+
+Bộ lọc phát hiện cụm lặp bất thường bị ngắt thành nhiều câu ngắn. Trên bài tiếng Anh với beam 5, lỗi chèn giảm từ 28 xuống 3, thay thế giảm từ 54 xuống 45, lỗi bỏ sót tăng từ 66 lên 76. Cần nghe lại các đoạn có tốc độ hát rất nhanh. Giữ beam 1 cho thử nghiệm Medium + LoRA. Không áp dụng mức cải thiện của beam 5 cho mô hình mặc định.
+
+28 kiểm thử đạt. Đã chạy lại phép đo từ kết quả trung gian, kiểm tra manifest, mã âm thanh và checkpoint. Chưa có bản thu độc lập mới hoặc mốc thời gian đã nghe duyệt. Trên tập kiểm tra cũ, số liệu gần nhất vẫn là 70,38% theo 1 − WER. Chưa đạt mục tiêu 100%.

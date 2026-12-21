@@ -71,6 +71,55 @@ def repair(wav, result, c):
     return dict(result, lines=cleaned)
 
 
+def collapse_fast_repeats(rows, cfg):
+    """Reject implausibly fast periodic text even across segment boundaries."""
+    words = [w for r in rows for w in r["words"]]
+    labels = [norm(w["word"]) for w in words]
+    drop = set()
+    i = 0
+    while i < len(words):
+        next_index = i + 1
+        for period in range(1, cfg["phrase_max_words"] + 1):
+            phrase = labels[i : i + period]
+            if len(phrase) != period or not all(phrase):
+                break
+            end = i + period
+            while labels[end : end + period] == phrase:
+                end += period
+            n = end - i
+            if n < max(cfg["phrase_min_words"], period * cfg["phrase_min_repeats"]):
+                continue
+            duration = words[end - 1]["end"] - words[i]["start"]
+            if duration * cfg["phrase_min_rate"] >= n:
+                continue
+            # Keep one copy at either end without inventing timing in the middle.
+            drop.update(range(i + period, end - period))
+            next_index = end
+            break
+        i = next_index
+    if not drop:
+        return rows
+    kept = []
+    offset = 0
+    for row in rows:
+        part = [w for j, w in enumerate(row["words"], offset) if j not in drop]
+        offset += len(row["words"])
+        if len(part) == len(row["words"]):
+            kept.append(row)
+        elif part and part[-1]["end"] > part[0]["start"]:
+            kept.append(
+                dict(
+                    row,
+                    words=part,
+                    text=" ".join(w["word"].strip() for w in part),
+                    start=part[0]["start"],
+                    end=part[-1]["end"],
+                    repeat_trimmed=True,
+                )
+            )
+    return kept
+
+
 def clean_output(wav, timed, c):
     """Keep raw predictions intact and shorten extreme runs in subtitle text."""
     import re
@@ -89,4 +138,4 @@ def clean_output(wav, timed, c):
     for row in result["lines"]:
         words = [dict(w, word=shorten(w["word"])) for w in row["words"]]
         rows.append(dict(row, text=shorten(row["text"]), words=words))
-    return dict(result, lines=rows)
+    return dict(result, lines=collapse_fast_repeats(rows, cfg))

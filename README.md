@@ -150,3 +150,9 @@ Có thể thử quy trình bằng Qt chạy ẩn sau khi đã cài thư viện g
 ```sh
 HAY_VOCALS="$PWD" PYTHONPATH="$PWD/editor" .venv/bin/python integration/check_lora.py "bai-hat.wav" --language vi
 ```
+
+### Đo cách giải mã trên toàn bài validation
+
+Sau khi thử backbone, chạy `python -m lyrics.decoder_eval`. Các giá trị beam lấy từ [validation_decode]. Chương trình chọn nhóm validation từ manifest sau cách ly, kiểm tra trùng với nhóm train và test cùng dấu nhận dạng bản thu. Xem runs/batch10/backbone/decoder-validation/scores.json để so sánh lỗi thay từ, chèn, bỏ sót, WER và CER. Khi thay riêng cấu hình xuất, chương trình dùng lại các lượt nhận diện hoàn tất.
+
+Phần [output_filter] kiểm tra cụm tối đa 8 từ lặp liền ít nhất 5 lần, tổng tối thiểu 24 từ và nhanh hơn 7 từ nhận diện mỗi giây. Bộ lọc giữ lần đầu và cuối, kể cả khi câu lặp bị ngắt qua nhiều dòng. Có thể tăng ngưỡng phrase_min_rate với giọng rap nhanh. Dữ liệu thô vẫn còn trong asr.json.

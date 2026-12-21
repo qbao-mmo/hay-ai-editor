@@ -529,3 +529,68 @@ class Pipeline(unittest.TestCase):
         result = choose(rows, {("a", "b", "c"): item}, cfg)
         self.assertEqual(len(result), 1)
         self.assertFalse(result[0]["accepted"])
+
+    def test_decoder_validation_guards(self):
+        from lyrics.common import digest
+        from lyrics.decoder_eval import measure, validation_songs
+        from lyrics.provenance import pcm_id
+
+        d = self.root / "track"
+        (d / "alignment").mkdir(parents=True)
+        silence(d / "mix.wav")
+        silence(d / "vocals.wav")
+        save(d / "alignment/complete.json", [digest(d / "vocals.wav")])
+        song = {"group": "song", "id": "track", "split": "train"}
+        save(self.root / "songs.json", [song])
+        entry = {
+            "group": "song",
+            "split": "validation",
+            "audio": "track/chunks/0.wav",
+            "mix_pcm": pcm_id(d / "mix.wav"),
+        }
+        save(self.root / "manifest.jsonl", json.dumps(entry))
+        self.assertEqual(validation_songs(self.root), [song])
+        save(self.root / "songs.json", [dict(song, split="test")])
+        with self.assertRaisesRegex(ValueError, "disjoint"):
+            validation_songs(self.root)
+        save(self.root / "songs.json", [song])
+        (d / "vocals.wav").write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "stem"):
+            validation_songs(self.root)
+        score = measure(parse("một hai ba bốn"), parse("một tám ba"))
+        self.assertEqual(
+            (score["replace"], score["delete"], score["insert"]), (1, 1, 0)
+        )
+        self.assertEqual(score["wer"], 0.5)
+
+    def test_fast_phrase_loop_spans_segments_but_preserves_chorus(self):
+        from lyrics.loops import collapse_fast_repeats
+
+        def rows(step):
+            result = []
+            for i in range(6):
+                words = [
+                    {
+                        "word": w,
+                        "start": (4 * i + j) * step,
+                        "end": (4 * i + j + 1) * step,
+                    }
+                    for j, w in enumerate(["cùng", "nhau", "hát", "vang"])
+                ]
+                result.append(
+                    {
+                        "words": words,
+                        "text": "cùng nhau hát vang",
+                        "start": words[0]["start"],
+                        "end": words[-1]["end"],
+                    }
+                )
+            return result
+
+        normal = rows(0.3)
+        self.assertEqual(collapse_fast_repeats(normal, C["output_filter"]), normal)
+        fast = rows(0.05)
+        self.assertEqual(
+            collapse_fast_repeats(fast, C["output_filter"]), [fast[0], fast[-1]]
+        )
+        self.assertEqual(collapse_fast_repeats(fast[:3], C["output_filter"]), fast[:3])

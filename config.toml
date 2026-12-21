@@ -55,6 +55,10 @@ max_gap = 1.5
 [output_filter]
 repeat_threshold = 16
 repeat_keep = 3
+phrase_max_words = 8
+phrase_min_repeats = 5
+phrase_min_words = 24
+phrase_min_rate = 7.0
 
 [timing]
 frame_ms = 20
@@ -89,3 +93,6 @@ gap = 35.0
 min_words = 35
 min_similarity = 0.55
 split_gain = 0.10
+
+[validation_decode]
+beams = [1, 5]

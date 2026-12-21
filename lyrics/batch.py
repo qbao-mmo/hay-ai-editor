@@ -24,7 +24,10 @@ def config(adapter=""):
 def inference_settings(c):
     # Pilot scores use the original decoder output, before display formatting.
     out = {
-        k: v for k, v in c.items() if k not in ("train", "reference", "output_filter")
+        k: v
+        for k, v in c.items()
+        if k
+        not in ("train", "reference", "output_filter", "recheck", "validation_decode")
     }
     out["batch"] = {
         k: c["batch"][k]
