@@ -1,4 +1,14 @@
-# Kết quả chạy thử ngày 18/12/2026
+# HAY AI Editor · Kết quả nhận diện lời
+
+## Tổng kết đợt 5 bài Việt và 5 bài Anh
+
+Đã dùng 4 bài để huấn luyện và 2 bài để xác thực. Hai bài giữ riêng đạt **72,34% theo 1 − WER** với Large V3 gốc, beam 1 và nghe lại có tách khoảng lặng. Bài Anh đạt 80,17%, bài Việt đạt 66,08%. Còn 226 phép sửa trên 817 đơn vị. Hai cặp khác được cách ly vì lời và bản thu có dấu hiệu khác phiên bản. Chưa đạt 100% và chưa có bộ kiểm tra mới đã nghe duyệt.
+
+Mốc đầu câu của hai bài giữ riêng chưa được xác nhận. Khi kiểm tra cấu hình mới trên 7 Years bằng cùng kết quả nhận diện đầu và LRC phát triển, 42/48 câu đạt sai số tối đa 0,5 giây. Điểm lời trên bài đó là 93,64%. Đã xác minh cả bốn tệp xuất khớp từng byte với Large V3 ở lần 21. Bài này không tham gia điểm gộp.
+
+Xem [nhu cầu bổ sung](CAN_CUNG_CAP.md) và [hướng dẫn sử dụng](README.md). Chi tiết các lượt chạy được lưu theo thứ tự thời gian bên dưới.
+
+## Thử nghiệm ban đầu ngày 18/12/2026
 
 Các liên kết tới runs/ chỉ mở được trên máy đã xử lý nhạc. Tệp âm thanh và lời không được đóng gói trong Git.
 

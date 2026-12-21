@@ -1,5 +1,13 @@
 # Nhạc và lời cần bổ sung
 
+## Ưu tiên hiện tại sau đợt 10 bài
+
+1. Để đo trên nhạc chưa từng chấm, ưu tiên thêm ít nhất một bài Việt và một bài Anh mới. Mỗi bài cần một bản WAV, MP3 hoặc video, kèm lời cùng tên đã nghe kiểm tra. Nếu có LRC với mốc đầu câu chính xác thì có thể chấm lời và thời gian riêng.
+2. Với hai bài giữ riêng đã có trên máy, chỉ cần bổ sung LRC đã nghe duyệt. Kiểm tra đoạn lặp, giọng bè và chỗ đổi lời. Có trang ghi mốc trống trong báo cáo riêng ở runs/batch10/BAO_CAO.md.
+3. Với hai cặp tiếng Anh bị cách ly, có thể gửi lời đúng bản phối hoặc sửa trên trang nghe nháp. Không cần gửi lại âm thanh nếu giữ nguyên bản thu.
+
+## Danh sách ban đầu và nhu cầu dài hạn
+
 | Ưu tiên | Bản ghi | Đã có trên máy | Cần bổ sung |
 |---|---|---|---|
 | 1 | Liệu Rằng Người Đó – FG Remix | WAV 3 phút 21 giây | Xác nhận ca sĩ, phần lời và đoạn lặp của bản FG so với bản tham khảo đã tìm được. LRC cũ có câu quảng bá. |
