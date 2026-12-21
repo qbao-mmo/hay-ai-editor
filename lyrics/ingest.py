@@ -176,7 +176,60 @@ def variants(item):
                 yield lines, all(r["start"] is not None for r in lines)
 
 
-def discover(p, meta, c, online):
+def sidecar_key(stem):
+    # Match differences in case, macOS Unicode composition and trailing spaces.
+    return unicodedata.normalize("NFC", stem.strip()).casefold()
+
+
+def sidecar_index(files):
+    result = {}
+    priority = {".lrc": 0, ".txt": 1, ".docx": 2}
+    for f in files:
+        ext = f.suffix.lower()
+        if ext not in priority or f.name.startswith((".", "~$")) or not f.is_file():
+            continue
+        stem = (
+            re.sub(r"(?i)\.(?:lr[sc]|txt)$", "", f.stem) if ext == ".docx" else f.stem
+        )
+        result.setdefault(sidecar_key(stem), []).append(f)
+    for paths in result.values():
+        paths.sort(key=lambda f: (priority[f.suffix.lower()], f.name))
+    return result
+
+
+def sidecars(audio):
+    return sidecar_index(audio.parent.iterdir()).get(sidecar_key(audio.stem), [])
+
+
+def read_lyrics(path):
+    if path.suffix.lower() != ".docx":
+        return path.read_text(encoding="utf-8-sig")
+    from zipfile import BadZipFile
+
+    from docx import Document
+    from docx.opc.exceptions import PackageNotFoundError
+    from lxml.etree import XMLSyntaxError
+
+    try:
+        document = Document(path)
+    except (
+        BadZipFile,
+        PackageNotFoundError,
+        KeyError,
+        XMLSyntaxError,
+        ValueError,
+    ) as exc:
+        raise ValueError(f"Unreadable Word document: {path.name}") from exc
+    lines = []
+    for par in document.paragraphs:
+        for line in par.text.splitlines():
+            line = unicodedata.normalize("NFC", line).replace("’", "'").strip()
+            if norm(line) and not re.fullmatch(r"\[.*?\]", line):
+                lines.append(line)
+    return "\n".join(lines)
+
+
+def discover(p, meta, c, online, refs=None):
     flags = ["version"] if variant.search(meta["name"] + " " + meta["title"]) else []
 
     def validate(lines):
@@ -193,22 +246,24 @@ def discover(p, meta, c, online):
         return issues
 
     options = []
-    for ext in [".lrc", ".txt"]:
-        side = p.with_suffix(ext)
-        if side.is_file():
-            lines = parse(side.read_text(encoding="utf-8-sig"))
-            if lines:
-                issues = validate(lines)
-                options.append(
-                    (
-                        0.0 if issues else 1.0,
-                        lines[0]["start"] is not None,
-                        str(side),
-                        lines,
-                        issues,
-                    )
-                )
     errors = []
+    for side in sidecars(p) if refs is None else refs:
+        try:
+            lines = parse(read_lyrics(side))
+        except (OSError, ValueError) as exc:
+            errors.append(str(exc))
+            continue
+        if lines:
+            issues = validate(lines)
+            options.append(
+                (
+                    0.0 if issues else 1.0,
+                    all(r["start"] is not None for r in lines),
+                    str(side),
+                    lines,
+                    issues,
+                )
+            )
     if online and not any(not o[-1] and o[1] for o in options):
         queries = [
             {"track_name": meta["title"], "artist_name": meta["artist"]},

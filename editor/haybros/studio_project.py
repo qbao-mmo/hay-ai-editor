@@ -236,8 +236,8 @@ def _decode(raw: Any, parent: Path) -> dict:
     export_options=validate_options(raw.get('export_options'))
     asr_language=raw.get('asr_language','vi');asr_model=raw.get('asr_model','medium')
     if asr_language not in (None,'vi','en'):raise ValueError('Ngôn ngữ ASR không hỗ trợ.')
-    from .vocal_bridge import PILOT_ID
-    if asr_model not in ('small','medium','large-v3',PILOT_ID):raise ValueError('Model ASR không hỗ trợ.')
+    from .vocal_bridge import is_experiment
+    if asr_model not in ('small','medium','large-v3') and not is_experiment(asr_model):raise ValueError('Model ASR không hỗ trợ.')
     missing = []
     audio = _path_ref(raw.get('audio'), parent, 'audio', required=version<4)
     visual = _path_ref(raw.get('visual'), parent, 'visual')

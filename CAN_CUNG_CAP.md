@@ -28,3 +28,7 @@ Mỗi bài đặt hai tệp cùng tên, ví dụ `Ca sĩ - Tên bài (FG Remix).
 ## Sau khi đối chiếu hai cặp lệch lời
 
 Đã có bản nháp để nghe duyệt trên máy cho cả hai cặp. Có thể dùng trang review-recheck.html trong thư mục từng bản ghi, sửa và lưu LRC. Không cần gửi lại WAV nếu đúng bản phối đang dùng. Với bài ghép, giữ đủ hai phần và khoảng nhạc giữa bài. Hai bài kiểm tra vẫn cần LRC có mốc người nghe xác nhận độc lập.
+
+## Đợt kiểm tra tiếp theo
+
+Có thể gửi từng cặp WAV, MP3 hoặc MP4 và Word cùng tên, kể cả dạng .lrs.docx đang dùng. Ưu tiên bài mới có lời đã đối chiếu từng câu và đoạn lặp. LRC đã nghe duyệt cho phép chấm cả thời gian. Khi chỉ có Word, mỗi câu hát nên đặt trên một dòng. Không dùng bản lời tự nhận diện chưa duyệt làm đáp án. Xem các khoảng cần nghe lại trong báo cáo riêng ở runs/batch10/BAO_CAO.md.

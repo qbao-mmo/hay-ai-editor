@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from .common import C, digest, save
-from .ingest import norm, parse
+from .ingest import norm, parse, read_lyrics, sidecar_index, sidecar_key
 
 
 def prepare(folder, c):
@@ -15,25 +15,21 @@ def prepare(folder, c):
     seen = set()
     for language in ("vi", "en"):
         source = folder / language
-        for audio in sorted(source.glob("*")):
+        files = sorted(source.glob("*"))
+        index_by_name = sidecar_index(files)
+        for audio in files:
             if (
                 not audio.is_file()
                 or audio.name.startswith(".")
                 or audio.suffix.lower()[1:] not in c["extensions"]
             ):
                 continue
-            refs = [
-                f
-                for f in source.iterdir()
-                if f.is_file()
-                and f.suffix.lower() in {".txt", ".lrc"}
-                and norm(f.stem) == norm(audio.stem)
-            ]
+            refs = index_by_name.get(sidecar_key(audio.stem), [])
             if not refs:
                 errors.append(f"Thiếu lời · {audio.name}")
                 continue
-            ref = min(refs, key=lambda f: f.suffix.lower() != ".lrc")
-            lines = parse(ref.read_text(encoding="utf-8-sig"))
+            ref = refs[0]
+            lines = parse(read_lyrics(ref))
             times = [r["start"] for r in lines if r["start"] is not None]
             key = digest(audio)
             if key in seen or not audio.stat().st_size:

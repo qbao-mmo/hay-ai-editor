@@ -296,9 +296,11 @@ class ModernAutoVideoMixin(LyricsGroupMixin,OverlayMixin,FootageMixin,DeliveryTo
         sl.addWidget(label('NGÔN NGỮ LỜI HÁT','overline'));sl.addWidget(self.asr_language)
         self.asr_model=QComboBox()
         for key in ('small','medium','large-v3'):self.asr_model.addItem(key,key)
-        from .vocal_bridge import PILOT_ID, pilot_ready
+        from .vocal_bridge import PILOT_ID, available_trials, pilot_ready
         if pilot_ready():
             self.asr_model.addItem('Medium + LoRA (thử nghiệm)', PILOT_ID)
+        for key, title in available_trials().items():
+            self.asr_model.addItem(title, key)
         saved = self.asr_model.findData(self.settings.value('ASR/model','medium'))
         self.asr_model.setCurrentIndex(saved if saved >= 0 else self.asr_model.findData('medium'))
         sl.addWidget(self.asr_model)

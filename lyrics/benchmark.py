@@ -5,7 +5,7 @@ import argparse
 from .__main__ import process
 from .common import C, Path, digest, json, read, save
 from .export_check import check
-from .ingest import norm, parse
+from .ingest import norm, parse, read_lyrics
 from .provenance import group_id, membership, pcm_id
 from .sync import evaluate, tokens
 
@@ -40,9 +40,7 @@ def benchmark(index, c):
             raise ValueError(f"Empty or overlapping recording/group: {group}")
         groups.add(group_id(group))
         known.add(key)
-        truth = parse(
-            (index.parent / item["reference"]).read_text(encoding="utf-8-sig")
-        )
+        truth = parse(read_lyrics(index.parent / item["reference"]))
         if not truth:
             raise ValueError("Missing reference")
         folder = process(

@@ -97,12 +97,12 @@ class StudioToolsMixin:
             QMessageBox.information(self,'AI Lyrics','Chọn audio trước.');return
         if (self.worker and self.worker.isRunning()) or (getattr(self,'lyrics_worker',None) and self.lyrics_worker.isRunning()):return
         from .lyrics import ai_runtime_status
-        from .vocal_bridge import PILOT_ID, pilot_ready
-        if self.asr_model.currentData() == PILOT_ID:
+        from .vocal_bridge import is_experiment, pilot_ready
+        if is_experiment(self.asr_model.currentData()):
             if self.original_lyrics_box.toPlainText().strip():
-                QMessageBox.information(self, 'AI Lyrics', 'Chọn medium để căn lời chuẩn hoặc xóa lời chuẩn để thử Medium + LoRA.')
+                QMessageBox.information(self, 'AI Lyrics', 'Chọn medium để căn lời chuẩn hoặc xóa lời chuẩn để nhận diện tự động.')
                 return
-            if not pilot_ready():
+            if not pilot_ready(self.asr_model.currentData()):
                 QMessageBox.warning(self, 'AI Lyrics', 'Không tìm thấy checkpoint đã xác minh. Hãy chọn medium.')
                 return
             ok = True

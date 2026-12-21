@@ -1,17 +1,14 @@
 """Import one recording plus a lyric document per folder, without changing sources."""
 
 import argparse
-import re
-import unicodedata
 from pathlib import Path
 
 from .common import C, digest, save
-from .ingest import ingest, norm
+from .ingest import ingest, norm, read_lyrics, sidecars
 from .review import build as review_page
 
 
 def import_folder(source, root, separate=False):
-    from docx import Document
 
     root.mkdir(parents=True, exist_ok=True)
     index = []
@@ -24,10 +21,8 @@ def import_folder(source, root, separate=False):
         for audio, split in zip(
             songs, ["train"] * 3 + ["validation", "test"], strict=True
         ):
-            docs = list(audio.parent.glob("*.docx"))
-            if len(docs) != 1 or norm(
-                re.sub(r"(?i)\.lr[sc]$", "", docs[0].stem)
-            ) != norm(audio.stem):
+            docs = [d for d in sidecars(audio) if d.suffix.lower() == ".docx"]
+            if len(docs) != 1:
                 raise ValueError(f"Check pair in {audio.parent}")
             key = digest(audio)[:16]
             if key in keys:
@@ -35,14 +30,7 @@ def import_folder(source, root, separate=False):
             keys.add(key)
             d = root / key
             d.mkdir(parents=True, exist_ok=True)
-            lines = []
-            for par in Document(docs[0]).paragraphs:
-                for s in par.text.splitlines():
-                    s = unicodedata.normalize("NFC", s).replace("’", "'").strip()
-                    if not s or re.fullmatch(r"\[.*?\]", s):
-                        continue
-                    if norm(s):
-                        lines.append(s)
+            lines = read_lyrics(docs[0]).splitlines()
             if not lines or any(p in s.casefold() for s in lines for p in C["promo"]):
                 raise ValueError("Invalid reference")
             save(d / "reference.txt", "\n".join(lines) + "\n")

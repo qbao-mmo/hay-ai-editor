@@ -30,7 +30,7 @@ Mở **HAY Editor Vocals.command** trong Finder. Chọn chức năng nhận di�
 ## Cấu trúc
 
 - versions/ có bản sao HAY AI Editor 3.36 và HAYBros Auto Editor 3.8. Các mục runtime là liên kết tới thư mục hỗ trợ của những bản cũ trên máy, không phải bộ cài. Không xóa nội dung bên trong liên kết. samples/ cũng chỉ liên kết đến tệp của bạn.
-- lyrics/ingest.py đọc tệp tải xong, lấy thẻ bằng FFprobe, chuẩn hóa âm thanh bằng FFmpeg và ghép lời. Tệp cùng tên hoặc LRCLIB cung cấp bản tham khảo. Điểm ghép đo độ khớp thông tin, không đo độ đúng của từng chữ.
+- lyrics/ingest.py đọc tệp tải xong, lấy thẻ bằng FFprobe, chuẩn hóa âm thanh bằng FFmpeg và ghép lời. Tệp LRC, TXT hoặc Word cùng tên hoặc LRCLIB cung cấp bản tham khảo. Điểm ghép đo độ khớp thông tin, không đo độ đúng của từng chữ.
 - lyrics/audio.py dùng Demucs trên bản phối stereo, đưa giọng mono 16 kHz sang Whisper. Chế độ auto so sánh xác suất ngôn ngữ từ tối đa ba đoạn giọng mạnh không chồng nhau. Tên bài có dấu tiếng Việt chỉ bổ sung trọng số nhỏ khi kết quả chưa rõ. language.json ghi mốc lấy mẫu và ba ngôn ngữ có xác suất cao nhất từng đoạn. Có thể điều chỉnh trong config.toml hoặc đặt --language vi hay --language en để bỏ qua tự động nhận diện.
 - lyrics/sync.py dùng từ khớp theo thứ tự để tìm vùng hát của TXT, rồi căn từ bằng attention và DTW của Whisper. LRC có sẵn dùng mốc đầu câu. Bỏ qua câu thiếu điểm tựa, quá dài hoặc quá nhỏ. So số câu aligned.json với pair.json trước khi duyệt.
 - runs/<mã nội dung>/ có mix.wav, vocals.wav, metadata.json, pair.json, asr.json, comparison.json, aligned.json tùy bước. blind/ chứa TXT, LRC câu, LRC từ và SRT nhận diện độc lập. synced/ dùng lời tham khảo. Mỗi bước lưu trạng thái sau khi thành công. Chạy lại lệnh để tiếp tục. Nhật ký nằm ở runs/events.jsonl. Tránh chạy hai tác vụ cho cùng bản ghi đồng thời.
@@ -79,7 +79,7 @@ Dùng lời người nghe xác minh. Giữ manifest khi kiểm tra để phát h
 
 Sau bước infer, chạy `python -m lyrics.reference runs/MA_BAN_GHI duong-dan/loi.txt`. Mỗi câu tham khảo một dòng. Bộ ghép tìm chuỗi câu theo thứ tự, cho phép bỏ câu thiếu hoặc gộp các đoạn nhận diện. Khi không đủ bằng chứng, chương trình giữ lời nhận diện. Các tệp nằm ở assisted/ và chỉ dùng để duyệt. review.json ghi câu gốc và vị trí tham khảo, progress.json cho phép chạy tiếp sau khi gián đoạn. Khi bản phối đổi thứ tự các đoạn hoặc thêm điệp khúc, cần kiểm tra thủ công. Không dùng kết quả này làm đáp án kiểm tra.
 
-timed.json ghi mốc từ sau khi loại khoảng lặng dài ở đầu từ. asr.json vẫn giữ mốc đo ban đầu. Trong comparison.json, line_hits dùng mốc ban đầu và export_line_hits dùng mốc hiệu chỉnh. benchmark.json đo trên timed.json và tách riêng tỷ lệ đúng từ, số bài đúng hoàn toàn và tỷ lệ mốc đầu câu đạt dung sai.
+timed.json ghi mốc từ sau khi loại khoảng lặng dài ở đầu từ. asr.json vẫn giữ mốc đo ban đầu. Trong comparison.json, line_hits dùng mốc ban đầu và export_line_hits dùng mốc hiệu chỉnh. benchmark.json đọc lại lời và mốc từ các tệp đã xuất và tách riêng tỷ lệ đúng từ, số bài đúng hoàn toàn và tỷ lệ mốc đầu câu đạt dung sai.
 
 ## Nghe và duyệt trên máy
 
@@ -98,7 +98,6 @@ Khi chấm, chương trình kết hợp danh sách trong checkpoint với manife
 Cấu hình [batch] trong config.toml dùng Whisper small, GPU Apple Silicon cho encoder và decoder, CPU cho DTW và Demucs. Cần thêm python-docx khi đọc Word. Quy trình thử dùng thư mục Usuk và Việt, mỗi thư mục con có một WAV và một bản lời cùng tên dạng .lrs.docx. Phần nhập đọc các đoạn văn bản và loại nhãn cấu trúc nằm riêng giữa ngoặc vuông. Các tệp riêng được lưu dưới runs/batch10/ và không đẩy Git.
 
 ```sh
-python -m pip install python-docx
 python -m lyrics.songbook "/duong/dan/thu-muc-10-bai" --separate
 export PYTORCH_ENABLE_MPS_FALLBACK=1
 python -m lyrics.batch alignment
@@ -191,3 +190,15 @@ python -m lyrics infer "thu-am-moi.wav" --language vi --trial large_v3
 Bước freeze chỉ đọc lời validation. Chương trình kiểm tra dấu nhận dạng dữ liệu, cấu hình, điểm và tệp xuất trước khi so sánh tổng số lỗi nguyên bài. Khi bằng điểm, ưu tiên bản gốc rồi beam nhỏ hơn. choice.json giữ lựa chọn, tham số và số liệu cụ thể từng bài. Không ghi đè lựa chọn khác đã chốt. Lệnh evaluate đối chiếu danh sách bài phát triển và các bản thu giữ riêng, sau đó ghi báo cáo trong held-out/evaluation.json. Giữ nguyên các bài kiểm tra trong suốt thử nghiệm. Kết quả trên bài đã xem qua chỉ là phép đo lại.
 
 Các lệnh benchmark và trial kiểm tra trực tiếp tệp TXT, LRC theo câu, LRC theo từ và SRT trước khi tính điểm. Để kiểm tra một thư mục khác, chạy `python -m lyrics.export_check "thu-muc-ket-qua" "mix.wav"`. Mỗi định dạng cần cùng số câu, cùng nội dung sau chuẩn hóa và mốc phù hợp với giới hạn làm tròn. Nếu đạt, export-check.json ghi số câu, số mốc từ và thời lượng. Kiểm tra cấu trúc không thể thay thế LRC do người nghe duyệt.
+
+### Nhập từng cặp Word và nhạc
+
+Các lệnh pair, run, align, watch và holdout nhận thêm .docx, .lrs.docx, .lrc.docx và .txt.docx cạnh tệp âm thanh. Ví dụ đặt `Bài hát.wav` và `Bài hát.lrs.docx` trong cùng thư mục. Tên tệp có thể khác kiểu viết hoa hoặc dạng tổ hợp dấu Unicode. Chương trình đọc văn bản theo đoạn và ngắt dòng, bỏ nhãn cấu trúc đặt riêng trong ngoặc vuông. Không trích bảng, hình hay lời trong ảnh. Với nhiều bản lời, ưu tiên mốc hợp lệ trong bước ghép. Khi tạo tập kiểm tra, thứ tự ưu tiên theo tên tệp là LRC, TXT và Word. Đặt một đáp án đúng trong thư mục kiểm tra. Lệnh infer luôn tách riêng, không nạp lời cùng tên.
+
+Đã thêm python-docx và lxml vào requirements-mac.txt. Nếu đang dùng môi trường cũ, chạy lại `python -m pip install -r requirements-mac.txt`. Việc nhập từng bản không yêu cầu đủ mười bài. Lệnh songbook riêng vẫn phục vụ đợt có đúng năm WAV mỗi ngôn ngữ.
+
+### Mở lựa chọn Large V3 trong HAY AI Editor
+
+Mở lại **HAY Editor Vocals.command**, chọn **Nguồn & AI Lyrics** rồi chọn **large-v3 · beam 1 (thử nghiệm)**. Tùy chọn này dùng bản đã chốt trong trials/large_v3/choice.json. Để trống ô lời chuẩn. Máy có thể cần tải trọng số khi chưa có bộ nhớ đệm. Dự án lưu mã cấu hình thử nghiệm. Khi chuyển máy, cần cả choice.json và đúng trọng số nếu dùng LoRA. Trọng số và các tệp riêng không được đưa vào Git.
+
+Có thể kiểm tra lựa chọn này ở Qt ẩn bằng lệnh `HAY_VOCALS="$PWD" PYTHONPATH="$PWD/editor" .venv/bin/python integration/check_lora.py "trich-doan.wav" --language vi --model trial:large_v3`.

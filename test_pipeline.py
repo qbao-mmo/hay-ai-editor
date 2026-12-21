@@ -817,3 +817,95 @@ class Pipeline(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "disjoint"):
             freeze(self.root, "large_v3")
         self.assertFalse((trial / "choice.json").exists())
+
+    def test_editor_lists_only_valid_local_trials(self):
+        import os
+
+        from integration.vocal_bridge import (
+            available_trials,
+            is_experiment,
+            pilot_ready,
+        )
+        from lyrics.common import digest
+
+        self.assertFalse(is_experiment("trial:../other"))
+        self.assertFalse(is_experiment("trial:"))
+        self.assertTrue(is_experiment("trial:large_v3"))
+        (self.root / ".venv/bin").mkdir(parents=True)
+        (self.root / ".venv/bin/python").touch()
+        save(
+            self.root / "config.toml",
+            '[batch]\noutput="output"\n[trials.demo]\nmodel="small"\n',
+        )
+        trial = self.root / "output/trials/demo"
+        trial.mkdir(parents=True)
+        weight = trial / "best.pt"
+        weight.write_bytes(b"sample")
+        with patch.dict(os.environ, {"HAY_VOCALS": str(self.root)}):
+            self.assertEqual(available_trials(), {})
+            winner = {"tuned": True, "adapter_sha256": digest(weight), "beam": 1}
+            save(trial / "choice.json", {"model": "small", "winner": winner})
+            self.assertTrue(pilot_ready("trial:demo"))
+            weight.write_bytes(b"replacement")
+            self.assertFalse(pilot_ready("trial:demo"))
+            save(
+                trial / "choice.json",
+                {
+                    "model": "small",
+                    "winner": dict(winner, tuned=False, adapter_sha256=""),
+                },
+            )
+            self.assertIn("trial:demo", available_trials())
+
+    def test_docx_sidecars_are_unicode_aware_and_refresh(self):
+        import unicodedata
+
+        from docx import Document
+
+        from lyrics.ingest import sidecars
+
+        audio = self.root / "Lưu niên .wav"
+        silence(audio)
+        original = self.root / unicodedata.normalize("NFD", "LƯU NIÊN.lrs.DOCX")
+
+        def write_song(text):
+            doc = Document()
+            doc.add_paragraph("[Verse]")
+            doc.add_paragraph(text)
+            doc.save(original)
+
+        write_song("Mùa thu")
+        (self.root / "~$Lưu niên.docx").touch()
+        self.assertEqual(sidecars(audio), [original])
+        d = process(audio, "pair", c=self.c)
+        self.assertEqual(read(d / "pair.json")["lines"], parse("Mùa thu"))
+        write_song("Đêm về")
+        process(audio, "pair", c=self.c)
+        self.assertEqual(read(d / "pair.json")["lines"], parse("Đêm về"))
+        (self.root / "Lưu niên.lrc").write_text("[00:00.12]Lời đã căn")
+        process(audio, "pair", c=self.c)
+        self.assertEqual(read(d / "pair.json")["lines"][0]["start"], 0.12)
+
+    def test_docx_in_holdout_and_malformed_fallback(self):
+        from docx import Document
+
+        from lyrics.holdout import prepare
+        from lyrics.ingest import discover
+
+        folder = self.root / "en"
+        folder.mkdir()
+        audio = folder / "Track.wav"
+        silence(audio)
+        doc = Document()
+        doc.add_paragraph("First line\nSecond line")
+        path = folder / "Track.docx"
+        doc.save(path)
+        self.assertEqual(prepare(self.root, C), 1)
+        self.assertEqual(read(self.root / "test.jsonl")["reference"], "en/Track.docx")
+        path.write_bytes(b"damaged")
+        audio.with_suffix(".txt").write_text("local words")
+        result = discover(
+            audio, {"title": "Track", "name": "Track.wav", "duration": 1}, C, False
+        )
+        self.assertTrue(result["errors"])
+        self.assertEqual(result["lines"], parse("local words"))

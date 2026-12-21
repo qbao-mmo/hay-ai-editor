@@ -202,3 +202,19 @@ Bộ nạp theo vùng nhớ trên MPS giảm tổng số byte tham số Turbo t�
 Đối chiếu với lần 14, Large V3 gốc giảm 57 phép sửa so với Medium + LoRA. Riêng trên bài Anh, xử lý lại vùng bỏ trống giảm từ 156 lỗi ban đầu còn 95. Kết quả dùng để chọn mô hình, chưa phải đánh giá độc lập.
 
 Đã kiểm tra thứ tự thời gian và sự thống nhất giữa bốn định dạng của 7 bộ kết quả trên máy, gồm hai bản kiểm tra cũ, hai bản ghép lời cần xem lại và ba trích đoạn. 35 kiểm thử đạt. Đã lưu checkpoint Large V3 vòng đầu. Sẽ chọn phiên bản có ít lỗi nguyên bài validation hơn, khi hòa dùng mô hình gốc.
+
+## Cập nhật lần 20 · Kết quả Large V3 trên hai bài giữ riêng
+
+LoRA dừng sau 3 vòng. WER trung bình trên 19 đoạn validation giữ ở 35,20%. Cả 128 ma trận đầu ra LoRA trong checkpoint đã thay đổi so với giá trị khởi tạo bằng 0. Khi chấm hai bài validation nguyên vẹn, cả Large V3 gốc và Large V3 + LoRA có 206 phép sửa trên 900 đơn vị. Đã chốt Large V3 gốc, beam 1 theo quy tắc hòa trước khi chấm lại hai bài kiểm tra.
+
+| Kiểm tra nguyên bài | Medium + LoRA lần 17 | Large V3 | Thay | Chèn | Bỏ sót | WER Large V3 | 1 − WER Large V3 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Anh | 68 lỗi | 72 lỗi | 25 | 10 | 37 | 19,83% | 80,17% |
+| Việt | 173 lỗi | 159 lỗi | 42 | 59 | 58 | 35,02% | 64,98% |
+| Tổng | 241 lỗi | 231 lỗi | 67 | 69 | 95 | 28,27% | **71,73%** |
+
+Điểm gộp tăng khoảng 1,22 điểm phần trăm theo số liệu chưa làm tròn. Cải thiện đến từ việc đổi mô hình gốc và cấu hình nhận diện. Chưa thấy bằng chứng LoRA Large V3 cải thiện WER trên validation. Hai bài không tham gia huấn luyện và đã được chấm ở các lần trước. Chưa có bộ kiểm tra mới, chưa nghe duyệt mốc độc lập và chưa đạt 100%.
+
+Đã đọc lại bốn tệp xuất cho từng bài, kiểm tra 34 câu Anh và 52 câu Việt. Thử từ giao diện Qt chạy ẩn với hai trích đoạn validation, lưu và mở lại dự án, xuất và đọc lại cả LRC và SRT với 5 câu Anh và 6 câu Việt. Chưa thay mặc định của ứng dụng.
+
+Đã nhập riêng lẻ 10 cặp WAV và Word qua lệnh pair. Nội dung đọc trùng 10/10 bản tham chiếu đã lưu. Chạy lại không xử lý lại các cặp còn nguyên dữ liệu. Hai cặp sai phiên bản ban đầu vẫn cách ly. 38 kiểm thử đạt, pip check không báo thiếu hoặc xung đột thư viện.

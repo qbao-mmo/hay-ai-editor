@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import tomllib
@@ -11,7 +12,54 @@ from pathlib import Path
 PILOT_ID = "medium-lora"
 
 
-def pilot_ready():
+def is_experiment(model):
+    return isinstance(model, str) and (
+        model == PILOT_ID or re.fullmatch(r"trial:[A-Za-z0-9_-]+", model) is not None
+    )
+
+
+def available_trials():
+    if not os.environ.get("HAY_VOCALS"):
+        return {}
+    root = Path(os.environ["HAY_VOCALS"])
+    if not (root / ".venv/bin/python").is_file():
+        return {}
+    try:
+        cfg = tomllib.loads((root / "config.toml").read_text())
+        trials = root / Path(cfg["batch"]["output"]).expanduser() / "trials"
+    except (OSError, KeyError, TypeError, ValueError):
+        return {}
+    labels = {}
+    for name, settings in cfg.get("trials", {}).items():
+        key = "trial:" + name
+        if not is_experiment(key):
+            continue
+        trial = trials / name
+        try:
+            info = json.loads((trial / "choice.json").read_text())
+            if info["model"] != settings["model"]:
+                continue
+            winner = info["winner"]
+            model = info["model"]
+            if winner["tuned"]:
+                with (trial / "best.pt").open("rb") as f:
+                    if (
+                        hashlib.file_digest(f, "sha256").hexdigest()
+                        != winner["adapter_sha256"]
+                    ):
+                        continue
+                model += " + LoRA"
+            elif winner["adapter_sha256"]:
+                continue
+            labels[key] = f"{model} · beam {winner['beam']} (thử nghiệm)"
+        except (OSError, KeyError, TypeError, ValueError):
+            continue
+    return labels
+
+
+def pilot_ready(model=PILOT_ID):
+    if model != PILOT_ID:
+        return model in available_trials()
     if not os.environ.get("HAY_VOCALS"):
         return False
     root = Path(os.environ["HAY_VOCALS"])
@@ -36,13 +84,19 @@ def run(audio, base, model, language, formats, progress):
     for key in ("PYTHONHOME", "PYTHONPATH", "PIP_TARGET"):
         env.pop(key, None)
     config = tomllib.loads((root / "config.toml").read_text())
-    if model == PILOT_ID:
-        if not pilot_ready():
+    if is_experiment(model):
+        if not pilot_ready(model):
             raise ValueError(
-                "Thiếu checkpoint Medium + LoRA đã xác minh. Chọn medium để dùng bản gốc."
+                "Thiếu cấu hình thử nghiệm hoặc trọng số đã xác minh. Hãy chọn medium."
             )
-        output = Path(config["batch"]["output"]).expanduser() / "backbone" / "inference"
-        options = ["--pilot-backbone"]
+        batch = Path(config["batch"]["output"]).expanduser()
+        if model == PILOT_ID:
+            output = batch / "backbone" / "inference"
+            options = ["--pilot-backbone"]
+        else:
+            name = model.split(":", 1)[1]
+            output = batch / "trials" / name / "inference"
+            options = ["--trial", name]
         env.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
     else:
         output = Path(config["output"]).expanduser()

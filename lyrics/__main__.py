@@ -6,12 +6,20 @@ import traceback
 
 from .audio import detect_song_language, isolate, recover, transcribe, trim_silent_words
 from .common import C, Path, digest, json, read, save
-from .ingest import discover, eligible, ingest, select_language
+from .ingest import (
+    discover,
+    eligible,
+    ingest,
+    select_language,
+    sidecar_index,
+    sidecar_key,
+    sidecars,
+)
 from .metal import mapped_enabled
 from .sync import align, evaluate, export, reflow
 
 
-def process(p, mode="run", online=False, c=C):
+def process(p, mode="run", online=False, c=C, *, refs=None):
     key = digest(p)
     root = Path(c["output"]).expanduser() / key[:16]
     root.mkdir(exist_ok=True, parents=True)
@@ -56,11 +64,8 @@ def process(p, mode="run", online=False, c=C):
     if mode != "infer":
         if not (root / "pair.state.json").exists():
             (root / "aligned.state.json").unlink(missing_ok=True)
-        sides = [
-            digest(f)
-            for f in (p.with_suffix(".lrc"), p.with_suffix(".txt"))
-            if f.exists()
-        ]
+        refs = sidecars(p) if refs is None else refs
+        sides = [[str(f), digest(f)] for f in refs]
         pair = stage(
             "pair",
             [
@@ -69,7 +74,7 @@ def process(p, mode="run", online=False, c=C):
                 online,
                 params("endpoint", "match", "duration_error", "promo"),
             ],
-            lambda: discover(p, meta, c, online),
+            lambda: discover(p, meta, c, online, refs),
         )
         if pair["errors"] and not pair["source"]:
             (root / "pair.state.json").unlink()
@@ -264,19 +269,31 @@ def main():
     while True:
         failed = False
         for source in args.paths or [Path(C["downloads"]).expanduser()]:
-            for p in sorted(source.iterdir()) if source.is_dir() else [source]:
+            files = sorted(source.iterdir()) if source.is_dir() else [source]
+            index = (
+                sidecar_index(files)
+                if source.is_dir() and args.mode != "infer"
+                else None
+            )
+            for p in files:
                 if source.is_dir() and not eligible(p, C):
                     continue
                 try:
+                    refs = (
+                        index.get(sidecar_key(p.stem), [])
+                        if index is not None
+                        else None
+                    )
                     if args.mode == "watch":
+                        refs = sidecars(p) if refs is None else refs
                         fingerprint = [
-                            (f.stat().st_mtime_ns, f.stat().st_size)
-                            for f in (p, p.with_suffix(".txt"), p.with_suffix(".lrc"))
+                            (f.name, f.stat().st_mtime_ns, f.stat().st_size)
+                            for f in (p, *refs)
                             if f.exists()
                         ]
                         if seen.get(p) == fingerprint:
                             continue
-                    out = process(p, args.mode, args.online)
+                    out = process(p, args.mode, args.online, refs=refs)
                     if args.mode == "watch" and (out / "pair.state.json").exists():
                         seen[p] = fingerprint
                     status = str(out)
