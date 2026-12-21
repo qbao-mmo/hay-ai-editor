@@ -188,3 +188,17 @@ Kiểm tra tiếp trên cả bốn đầu ra tiếng Anh cho thấy chênh lệc
 Turbo ít hơn 9 lỗi trên bài Việt và nhiều hơn 14 lỗi trên bài Anh so với lần đo Medium + LoRA trước đó. Không có cải thiện số lỗi nguyên bài sau tinh chỉnh Turbo. Mỗi ngôn ngữ chỉ có một bài validation nguyên vẹn. Không thay mô hình mặc định hoặc đưa các kết quả này vào điểm độc lập.
 
 Bộ nạp theo vùng nhớ trên MPS giảm tổng số byte tham số Turbo từ 3.078,3 xuống 1.867,4 MiB. Hai lượt chạy trên đoạn Việt 18 giây và Anh 17 giây có cùng chuỗi từ và thời gian lần lượt 49 và 46 từ so với cách nạp chuẩn. Đặc trưng encoder trùng trong phép thử, điểm đầu ra decoder có sai số số học nhỏ. Chưa xác nhận tương đương cho mọi bản ghi. 32 kiểm thử đạt.
+
+## Cập nhật lần 19 · Large V3 gốc và kiểm tra đầu ra
+
+Đã tải Large V3 và đối chiếu mã SHA-256 với thư viện Whisper. Chạy trên GPU Apple với bộ nạp theo vùng nhớ, beam 1, cùng hai bản thu validation và giọng tách của các lượt trước.
+
+| Validation nguyên bài | Phép sửa | WER | Điểm 1 − WER |
+|---|---:|---:|---:|
+| Anh | 95/458 | 20,74% | 79,26% |
+| Việt | 111/442 | 25,11% | 74,89% |
+| Tổng | 206/900 | 22,89% | 77,11% |
+
+Đối chiếu với lần 14, Large V3 gốc giảm 57 phép sửa so với Medium + LoRA. Riêng trên bài Anh, xử lý lại vùng bỏ trống giảm từ 156 lỗi ban đầu còn 95. Kết quả dùng để chọn mô hình, chưa phải đánh giá độc lập.
+
+Đã kiểm tra thứ tự thời gian và sự thống nhất giữa bốn định dạng của 7 bộ kết quả trên máy, gồm hai bản kiểm tra cũ, hai bản ghép lời cần xem lại và ba trích đoạn. 35 kiểm thử đạt. Đã lưu checkpoint Large V3 vòng đầu. Sẽ chọn phiên bản có ít lỗi nguyên bài validation hơn, khi hòa dùng mô hình gốc.

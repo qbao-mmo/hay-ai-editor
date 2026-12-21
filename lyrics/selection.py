@@ -6,7 +6,9 @@ import shutil
 from pathlib import Path
 
 from .common import C, digest, read, save, trial_spec
+from .metal import mapped_enabled
 from .pilot import fit
+from .provenance import membership
 from .sync import evaluate
 
 
@@ -71,7 +73,28 @@ def prepare(root, alt):
 def backbone_trial(root, name=None):
     alt, settings = trial_spec(root, name)
     prepare(root, alt)
-    base = baseline(alt, settings)
+    manifest = alt / "manifest.jsonl"
+    membership([json.loads(s) for s in manifest.read_text().splitlines()], alt)
+    cache = alt / "baseline.json"
+    identity = [
+        digest(manifest),
+        settings["model"],
+        settings["device"],
+        mapped_enabled(settings["model"], settings["device"]),
+    ]
+    previous = read(cache) if cache.exists() else {}
+    if previous.get("inputs") == identity:
+        base = previous["score"]
+    else:
+        base = baseline(alt, settings)
+        save(cache, {"inputs": identity, "score": base})
+        if settings["device"] == "mps":
+            import gc
+
+            import torch
+
+            gc.collect()
+            torch.mps.empty_cache()
     print("validation base", base, flush=True)
     fit(alt, settings)
     history = read(alt / "history.json")

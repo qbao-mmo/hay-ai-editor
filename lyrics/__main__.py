@@ -208,9 +208,20 @@ def main():
     trials = parser.add_mutually_exclusive_group()
     trials.add_argument("--pilot", action="store_true")
     trials.add_argument("--pilot-backbone", action="store_true")
+    trials.add_argument("--trial", choices=sorted(C.get("trials", {})))
     parser.add_argument("--online", action="store_true")
     args = parser.parse_args()
-    if args.pilot or args.pilot_backbone:
+    if args.trial:
+        from .trial import selected_config
+
+        if args.mode != "infer" or args.model:
+            parser.error("Use --trial with infer and no --model")
+        try:
+            trial_defaults = selected_config(Path(C["batch"]["output"]), args.trial)
+        except (FileNotFoundError, ValueError) as exc:
+            parser.error(str(exc))
+        C.update(trial_defaults)
+    elif args.pilot or args.pilot_backbone:
         if args.mode != "infer" or args.model:
             parser.error("Pilot adapters require infer without --model")
         t = C["batch"]

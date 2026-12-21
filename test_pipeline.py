@@ -300,9 +300,21 @@ class Pipeline(unittest.TestCase):
                 with (d / "mix.wav").open("r+b") as f:
                     f.seek(-2, 2)
                     f.write(bytes([1, 0]))
+            text = "một hai ba" if audio.name == "first" else "năm"
+            export(
+                d / "blind",
+                [
+                    {
+                        "text": text,
+                        "start": 0,
+                        "end": 0.9,
+                        "words": [{"word": text, "start": 0, "end": 0.9}],
+                    }
+                ],
+            )
             save(
                 d / "timed.json",
-                {"lines": [{"text": "một hai ba" if audio.name == "first" else "năm"}]},
+                {"lines": [{"text": "một hai ba" if audio.name == "first" else "bốn"}]},
             )
             return d
 
@@ -723,3 +735,85 @@ class Pipeline(unittest.TestCase):
                 source._MODELS["test"] = "https://example.org/invalid/test.pt"
                 with self.assertRaisesRegex(ValueError, "checksum"):
                     cached_model(source, "test")
+
+    def test_export_readback_checks_content_and_timing(self):
+        from lyrics.export_check import check
+
+        wav = self.root / "mix.wav"
+        silence(wav)
+        folder = self.root / "blind"
+        row = {
+            "text": "Chào em",
+            "start": 0.126,
+            "end": 0.82,
+            "words": [
+                {"word": "Chào", "start": 0.126, "end": 0.34},
+                {"word": "em", "start": 0.35, "end": 0.82},
+            ],
+        }
+        export(folder, [row])
+        rows = check(folder, wav)
+        self.assertEqual(rows[0]["words"][0]["start"], 0.13)
+        self.assertTrue((folder / "export-check.json").exists())
+        for ext, before, after in [
+            ("srt", "00:00:00,820", "00:00:01,200"),
+            ("lrc", "Chào", "Tạm biệt"),
+            ("words.lrc", "00:00.35", "00:00.01"),
+        ]:
+            f = folder / f"lyrics.{ext}"
+            original = f.read_text()
+            f.write_text(original.replace(before, after))
+            with self.assertRaises(ValueError):
+                check(folder, wav)
+            self.assertFalse((folder / "export-check.json").exists())
+            f.write_text(original)
+        export(folder, [])
+        self.assertEqual(check(folder, wav), [])
+
+    def test_trial_prefers_original_on_tie_and_rejects_changed_options(self):
+        from lyrics.common import trial_spec
+        from lyrics.trial import choose, controls, selected_config, settings_for
+
+        trial, spec = trial_spec(self.root, "large_v3")
+        trial.mkdir(parents=True)
+        base = {"edits": 5, "tuned": False, "beam": 1, "adapter_sha256": ""}
+        candidate = dict(base, tuned=True, adapter_sha256="fake")
+        self.assertEqual(choose([candidate, base]), base)
+        self.assertEqual(choose([dict(candidate, edits=4), base])["tuned"], True)
+        decision = {
+            "winner": base,
+            "options": [candidate, base],
+            "model": spec["model"],
+            "controls": controls(settings_for(trial, spec, False, 1)),
+        }
+        save(trial / "choice.json", decision)
+        self.assertEqual(selected_config(self.root, "large_v3")["adapter"], "")
+        decision["controls"]["min_db"] = 1
+        save(trial / "choice.json", decision)
+        with self.assertRaisesRegex(ValueError, "Configuration"):
+            selected_config(self.root, "large_v3")
+
+    def test_no_trial_uses_test_labels_for_selection(self):
+        from lyrics.common import digest, trial_spec
+        from lyrics.trial import freeze
+
+        trial, spec = trial_spec(self.root, "large_v3")
+        trial.mkdir(parents=True)
+        for folder in (self.root, trial):
+            save(
+                folder / "manifest.jsonl",
+                json.dumps({"split": "validation", "group": "reserved"}),
+            )
+        save(self.root / "songs.json", [{"group": "reserved", "split": "test"}])
+        (trial / "best.pt").write_bytes(b"sample")
+        save(
+            trial / "validation.json",
+            {
+                "manifest_sha256": digest(trial / "manifest.jsonl"),
+                "model": spec["model"],
+                "adapter_sha256": digest(trial / "best.pt"),
+            },
+        )
+        with self.assertRaisesRegex(ValueError, "disjoint"):
+            freeze(self.root, "large_v3")
+        self.assertFalse((trial / "choice.json").exists())

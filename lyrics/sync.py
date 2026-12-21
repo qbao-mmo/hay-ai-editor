@@ -162,6 +162,7 @@ def merge_punctuation(words):
 
 def export(folder, rows):
     folder.mkdir(exist_ok=True, parents=True)
+    (folder / "export-check.json").unlink(missing_ok=True)
     files = {k: [] for k in ["txt", "lrc", "words.lrc", "srt"]}
     for i, r in enumerate(rows):
         a, b = r["start"], r["end"]

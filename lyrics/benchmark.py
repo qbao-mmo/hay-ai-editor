@@ -4,6 +4,7 @@ import argparse
 
 from .__main__ import process
 from .common import C, Path, digest, json, read, save
+from .export_check import check
 from .ingest import norm, parse
 from .provenance import group_id, membership, pcm_id
 from .sync import evaluate, tokens
@@ -27,6 +28,7 @@ def benchmark(index, c):
         for key in dev:
             dev[key].extend(checkpoint["development"][key])
         del checkpoint
+    groups = set(dev["groups"])
     known = set(dev["recordings"])
     seen_pcm = set(dev["mix_pcm"]) | set(dev["chunks"])
     results = []
@@ -34,8 +36,9 @@ def benchmark(index, c):
         audio = index.parent / item["audio"]
         group = norm(item["group"])
         key = digest(audio)[:16]
-        if not group or group_id(group) in dev["groups"] or key in known:
+        if not group or group_id(group) in groups or key in known:
             raise ValueError(f"Empty or overlapping recording/group: {group}")
+        groups.add(group_id(group))
         known.add(key)
         truth = parse(
             (index.parent / item["reference"]).read_text(encoding="utf-8-sig")
@@ -56,8 +59,11 @@ def benchmark(index, c):
         if fingerprint in seen_pcm:
             raise ValueError("Duplicate audio in evaluation")
         seen_pcm.add(fingerprint)
-        hyp = read(folder / "timed.json")["lines"]
+        hyp = check(folder / "blind", folder / "mix.wav")
         record = evaluate(truth, hyp, c["tolerance"])
+        record["matches_timed_text"] = tokens(hyp) == tokens(
+            read(folder / "timed.json")["lines"]
+        )
         record.update(
             group=group, recording=key, characters=len("".join(tokens(truth)))
         )
@@ -83,6 +89,7 @@ def benchmark(index, c):
         root / "benchmark.json",
         {
             "summary": summary,
+            "prediction_source": "verified_exports",
             "songs": results,
             "model": c["model"],
             "adapter": Path(c["adapter"]).name,

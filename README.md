@@ -177,3 +177,17 @@ python -m integration.check_mapped "trich-doan.wav" --model large-v3-turbo --lan
 ```
 
 Lệnh so sánh tuần tự hai cách nạp với cùng một đoạn ngắn có giọng. Chỉ số weights_mib là tổng số byte tham số. peak_rss là mức đỉnh tích lũy của tiến trình, không thể dùng hiệu hai lần đọc để suy ra lượng RAM tiết kiệm.
+
+### Chốt lựa chọn trước khi chấm toàn bài
+
+Sau khi có đủ kết quả gốc và LoRA của cùng một thử nghiệm, dùng các lệnh sau. Ví dụ này giả định đã chạy ba bước trên với --trial large_v3.
+
+```sh
+python -m lyrics.trial freeze large_v3
+python -m lyrics.trial evaluate large_v3
+python -m lyrics infer "thu-am-moi.wav" --language vi --trial large_v3
+```
+
+Bước freeze chỉ đọc lời validation. Chương trình kiểm tra dấu nhận dạng dữ liệu, cấu hình, điểm và tệp xuất trước khi so sánh tổng số lỗi nguyên bài. Khi bằng điểm, ưu tiên bản gốc rồi beam nhỏ hơn. choice.json giữ lựa chọn, tham số và số liệu cụ thể từng bài. Không ghi đè lựa chọn khác đã chốt. Lệnh evaluate đối chiếu danh sách bài phát triển và các bản thu giữ riêng, sau đó ghi báo cáo trong held-out/evaluation.json. Giữ nguyên các bài kiểm tra trong suốt thử nghiệm. Kết quả trên bài đã xem qua chỉ là phép đo lại.
+
+Các lệnh benchmark và trial kiểm tra trực tiếp tệp TXT, LRC theo câu, LRC theo từ và SRT trước khi tính điểm. Để kiểm tra một thư mục khác, chạy `python -m lyrics.export_check "thu-muc-ket-qua" "mix.wav"`. Mỗi định dạng cần cùng số câu, cùng nội dung sau chuẩn hóa và mốc phù hợp với giới hạn làm tròn. Nếu đạt, export-check.json ghi số câu, số mốc từ và thời lượng. Kiểm tra cấu trúc không thể thay thế LRC do người nghe duyệt.
