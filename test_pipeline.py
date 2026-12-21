@@ -520,6 +520,21 @@ class Pipeline(unittest.TestCase):
             )
         )
 
+    def test_repair_rejects_compressed_hallucination(self):
+        from lyrics.loops import repaired_segment
+
+        words = [{"word": "oh", "start": 15.11, "end": 15.13} for _ in range(11)]
+        self.assertIsNone(repaired_segment(words, C["output_filter"]))
+        self.assertIsNone(repaired_segment([], C["output_filter"]))
+        self.assertIsNotNone(repaired_segment(words[:1], C["output_filter"]))
+        phrase = [
+            {"word": w, "start": i * 0.3, "end": (i + 1) * 0.3}
+            for i, w in enumerate(["xin", "chào"])
+        ]
+        self.assertEqual(
+            repaired_segment(phrase, C["output_filter"])["text"], "xin chào"
+        )
+
     def test_short_chorus_is_not_a_decoder_loop(self):
         from lyrics.loops import looping
 

@@ -156,11 +156,12 @@ def process(p, mode="run", online=False, c=C, *, refs=None):
         ],
         lambda: recover(vocals, raw, c),
     )
-    from .loops import clean_output
+    from .loops import REPAIR_VERSION, clean_output
 
     timed = stage(
         "timed",
         [
+            REPAIR_VERSION,
             digest(root / "asr.json"),
             digest(root / "first_pass.state.json"),
             digest(vocals),

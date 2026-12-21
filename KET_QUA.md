@@ -284,3 +284,13 @@ So với Large V3 lần 20, bài Việt giảm 8 lỗi bỏ sót và tăng 3 l�
 ### Kiểm tra trong ứng dụng
 
 Đã chọn **Giọng nhỏ · large-v3 · 14 dB · ngắt 3 s** trong Qt chạy ẩn. Lưu và mở lại dự án, xuất và đọc lại LRC và SRT trên hai trích đoạn xác thực, 5 câu Anh và 6 câu Việt. Thêm kiểm thử để hai bản mã kết nối giao diện không bị lệch phiên bản, tổng cộng 45 kiểm thử đạt. Không đổi mặc định ứng dụng. Báo cáo riêng trên máy đã có liên kết tới 51 đoạn lệch tiếng Việt và 40 đoạn lệch tiếng Anh, kiểm tra khoảng phát với cả giọng tách và bản phối.
+
+## Cập nhật lần 24 · Kiểm tra tiếng đệm và lỗi dồn mốc
+
+Trong bài xác thực tiếng Việt, 16 đơn vị ở bốn dòng đầu là tiếng đệm được phiên âm. Thử trên các cửa sổ giọng tách từ giây 4 đến 14, từ 20,5 đến 24,84 và từ đầu đến 24,84. Đã thử cả việc thêm ngữ cảnh tới giây 30,84 nhưng chỉ giữ từ bắt đầu bên trong khoảng cần nghe.
+
+Với tiếng Việt, cả bốn phép thử đều không khớp đơn vị nào trong 16 đơn vị trên. Khi chuyển sang tiếng Anh, riêng đoạn 4–14 giây sinh 112 đơn vị, chỉ khớp 5 và có xác suất từ trung bình 93,29%. Giữ nguyên ngôn ngữ đã chọn. Xác suất cao vẫn có thể đi kèm lặp chữ.
+
+Đã bổ sung bộ lọc khi giải mã lại một đoạn đã phát hiện vòng lặp. Nội dung chỉ lấy từ các từ trong cửa sổ. Loại kết quả nhiều đơn vị quá nhanh theo phrase_min_rate, hiện là 7 đơn vị mỗi giây. Các đoạn nhận diện thông thường không áp dụng bộ lọc này. Có thể bỏ sót giọng hát nhanh khi sửa vòng lặp. Bộ nhớ đệm của bước sửa được cập nhật để tính lại mà vẫn giữ kết quả nhận diện đầu.
+
+46 kiểm thử đạt, có kiểm tra trường hợp 11 đơn vị trong 0,02 giây. Chưa đo lại toàn bộ hai bài kiểm tra sau thay đổi này. Điểm 72,34% là số đo lần 23. Chưa có bộ bài mới đã duyệt hoặc mốc thời gian độc lập.

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from .audio import RECOVERY_VERSION, recover, transcribe, trim_silent_words
 from .common import C, digest, read, save
-from .loops import repair
+from .loops import REPAIR_VERSION, repair
 from .sync import export, reflow
 
 
@@ -82,6 +82,11 @@ def predict(root, kind, wait=False, *, backbone=False):
         raw_file = dest / "raw.json"
         first = dest / "first_pass.state.json"
         version = dest / "recovery.state.json"
+        versions = [
+            RECOVERY_VERSION,
+            REPAIR_VERSION,
+            c["output_filter"]["phrase_min_rate"],
+        ]
         reuse = False
         if first.is_file() and raw_file.is_file():
             reuse = read(first) == [signature, digest(raw_file)]
@@ -94,7 +99,7 @@ def predict(root, kind, wait=False, *, backbone=False):
                 if (
                     reuse
                     and version.is_file()
-                    and read(version) == [RECOVERY_VERSION]
+                    and read(version) == versions
                     and all(
                         (dest / name).is_file()
                         for name in (
@@ -118,10 +123,10 @@ def predict(root, kind, wait=False, *, backbone=False):
         save(first, [signature, digest(raw_file)])
         initial = trim_silent_words(wav, recover(wav, raw, settings), settings)
         save(dest / "unfiltered.json", initial)
-        result = repair(wav, initial, settings)
+        result = repair(wav, initial, dict(settings, output_filter=c["output_filter"]))
         save(dest / "asr.json", result)
         export(dest, reflow(result["lines"], settings))
-        save(version, [RECOVERY_VERSION])
+        save(version, versions)
         save(complete, signature)
         print("done", row["id"], len(result["lines"]), flush=True)
 

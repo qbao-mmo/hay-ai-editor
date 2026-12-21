@@ -2,6 +2,28 @@
 
 from .ingest import norm
 
+REPAIR_VERSION = "bounded-loop-retry-v2"
+
+
+def repaired_segment(words, cfg):
+    """Accept bounded words only, after re-decoding a known repetition loop."""
+    if not words:
+        return None
+    start, end = words[0]["start"], words[-1]["end"]
+    text = " ".join(w["word"].strip() for w in words)
+    units = len(norm(text).split())
+    if not units or end <= start:
+        return None
+    if units > max(1, (end - start) * cfg["phrase_min_rate"]):
+        return None
+    return {
+        "text": text,
+        "start": start,
+        "end": end,
+        "words": words,
+        "loop_retry": True,
+    }
+
 
 def looping(row, settings):
     words = norm(row["text"]).split()
@@ -57,16 +79,9 @@ def repair(wav, result, c):
                         for w in s["words"]
                         if start + w["start"] < stop
                     ]
-                    if words and words[-1]["end"] > words[0]["start"]:
-                        cleaned.append(
-                            {
-                                "text": s["text"].strip(),
-                                "start": words[0]["start"],
-                                "end": words[-1]["end"],
-                                "words": words,
-                                "loop_retry": True,
-                            }
-                        )
+                    segment = repaired_segment(words, c["output_filter"])
+                    if segment:
+                        cleaned.append(segment)
             start = stop
     return dict(result, lines=cleaned)
 
