@@ -3,22 +3,88 @@
 import argparse
 
 from .__main__ import process
-from .common import C, Path, digest, json, read, save
+from .common import C, Path, digest, json, read, save, trial_spec
 from .export_check import check
 from .ingest import norm, parse, read_lyrics
 from .provenance import group_id, membership, pcm_id
 from .sync import evaluate, tokens
 
 
-def benchmark(index, c):
+def records(path):
+    return [json.loads(s) for s in path.read_text().splitlines() if s.strip()]
+
+
+def fresh_trial(batch, name, prior_runs):
+    """Exclude prior pilot recordings, even when the winning model has no adapter."""
+    from .trial import selected_config
+
+    trial, _ = trial_spec(batch, name)
+    choice = trial / "choice.json"
+    selected = selected_config(batch, name)
+    manifest = trial / "manifest.jsonl"
+    if (
+        not digest(manifest)
+        == digest(batch / "manifest.jsonl")
+        == read(choice)["manifest_sha256"]
+    ):
+        raise ValueError("Trial development manifest changed")
+    excluded = membership(records(manifest), trial)
+    previous = prior_runs / "manifest.jsonl"
+    if previous.is_file():
+        for key, values in membership(records(previous), prior_runs).items():
+            excluded[key].extend(values)
+    for song in read(batch / "songs.json"):
+        excluded["recordings"].append(song["id"])
+        excluded["groups"].append(group_id(song["group"]))
+        excluded["mix_pcm"].append(pcm_id(batch / song["id"] / "mix.wav"))
+    for report in prior_runs.glob("*/comparison.json"):
+        folder = report.parent
+        excluded["recordings"].append(folder.name)
+        excluded["groups"].append(
+            group_id(Path(read(folder / "metadata.json")["name"]).stem)
+        )
+        excluded["mix_pcm"].append(pcm_id(folder / "mix.wav"))
+    return selected, excluded, digest(choice)
+
+
+def summarize(results):
+    summary = {}
+    for metric, weight in [
+        ("wer", "reference_words"),
+        ("cer", "characters"),
+        ("line_hits", "reference_lines"),
+    ]:
+        n = sum(r.get(weight, 0) for r in results)
+        if n:
+            summary[weight] = n
+            summary[metric] = (
+                sum(r.get(metric, 0) * r.get(weight, 0) for r in results) / n
+            )
+    if "reference_lines" in summary:
+        for key in ("hits", "matched", "unmatched"):
+            summary[key] = sum(r.get(key, 0) for r in results)
+    summary["word_score"] = 1.0 - summary["wer"]
+    summary["all_words_correct"] = all(r["wer"] == 0 for r in results)
+    summary["exact_songs"] = sum(r["wer"] == 0 for r in results)
+    summary["total_songs"] = len(results)
+    return summary
+
+
+def benchmark(index, c, *, trial=None):
+    index_hash = digest(index)
+    excluded = None
+    choice_hash = None
+    if trial:
+        c, excluded, choice_hash = fresh_trial(
+            Path(c["batch"]["output"]), trial, Path(c["output"]).expanduser()
+        )
     root = Path(c["output"]).expanduser()
     manifest = root / "manifest.jsonl"
-
-    def records(path):
-        return [json.loads(s) for s in path.read_text().splitlines() if s.strip()]
-
     previous = records(manifest) if manifest.exists() else []
     dev = membership(previous)
+    if excluded:
+        for key in dev:
+            dev[key].extend(excluded[key])
     if c["adapter"]:
         import torch
 
@@ -40,9 +106,9 @@ def benchmark(index, c):
             raise ValueError(f"Empty or overlapping recording/group: {group}")
         groups.add(group_id(group))
         known.add(key)
-        truth = parse(read_lyrics(index.parent / item["reference"]))
-        if not truth:
-            raise ValueError("Missing reference")
+        language = item.get("language", c["language"])
+        reference = index.parent / item["reference"]
+        reference_hash = digest(reference)
         folder = process(
             audio,
             "infer",
@@ -50,7 +116,7 @@ def benchmark(index, c):
             dict(
                 c,
                 output=str(root / "evaluation"),
-                language=item.get("language", c["language"]),
+                language=language,
             ),
         )
         fingerprint = pcm_id(folder / "mix.wav")
@@ -58,41 +124,53 @@ def benchmark(index, c):
             raise ValueError("Duplicate audio in evaluation")
         seen_pcm.add(fingerprint)
         hyp = check(folder / "blind", folder / "mix.wav")
+        truth = parse(read_lyrics(reference))
+        if (
+            not truth
+            or digest(reference) != reference_hash
+            or digest(audio)[:16] != key
+        ):
+            raise ValueError("Empty reference or changed evaluation inputs")
+        duration = read(folder / "blind/export-check.json")["duration"]
+        if any(
+            r["start"] is not None and not 0 <= r["start"] < duration for r in truth
+        ):
+            raise ValueError("Reference timestamp outside recording")
         record = evaluate(truth, hyp, c["tolerance"])
         record["matches_timed_text"] = tokens(hyp) == tokens(
             read(folder / "timed.json")["lines"]
         )
         record.update(
-            group=group, recording=key, characters=len("".join(tokens(truth)))
+            group=group,
+            recording=key,
+            characters=len("".join(tokens(truth))),
+            reference_sha256=reference_hash,
+            language=language,
         )
         results.append(record)
     if not results:
         raise ValueError("No test recordings")
-    summary = {}
-    for metric, weight in [
-        ("wer", "reference_words"),
-        ("cer", "characters"),
-        ("line_hits", "reference_lines"),
-    ]:
-        n = sum(r.get(weight, 0) for r in results)
-        if n:
-            summary[metric] = (
-                sum(r.get(metric, 0) * r.get(weight, 0) for r in results) / n
-            )
-    summary["word_score"] = 1.0 - summary["wer"]
-    summary["all_words_correct"] = all(r["wer"] == 0 for r in results)
-    summary["exact_songs"] = sum(r["wer"] == 0 for r in results)
-    summary["total_songs"] = len(results)
+    if digest(index) != index_hash:
+        raise ValueError("Evaluation index changed")
+    summary = summarize(results)
+    by_language = {
+        lang: summarize([r for r in results if r["language"] == lang])
+        for lang in sorted({r["language"] for r in results})
+    }
     save(
         root / "benchmark.json",
         {
             "summary": summary,
+            "by_language": by_language,
+            "trial": trial,
+            "choice_sha256": choice_hash,
+            "beam": c["beam"],
             "prediction_source": "verified_exports",
             "songs": results,
             "model": c["model"],
             "adapter": Path(c["adapter"]).name,
             "adapter_sha256": digest(Path(c["adapter"])) if c["adapter"] else None,
-            "index_sha256": digest(index),
+            "index_sha256": index_hash,
             "tolerance_seconds": c["tolerance"],
         },
     )
@@ -102,4 +180,6 @@ def benchmark(index, c):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("index", type=Path)
-    benchmark(parser.parse_args().index, C)
+    parser.add_argument("--trial", choices=sorted(C.get("trials", {})))
+    args = parser.parse_args()
+    benchmark(args.index, C, trial=args.trial)

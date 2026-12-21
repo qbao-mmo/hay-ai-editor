@@ -376,6 +376,69 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(summary["exact_songs"], 1)
         self.assertFalse(summary["all_words_correct"])
         self.assertNotIn("line_hits", summary)
+        (self.root / "first.txt").write_text("[00:00.1]một hai ba")
+        save(
+            index,
+            "\n".join(
+                json.dumps(dict(json.loads(s), language=lang))
+                for s, lang in zip(records, ["vi", "en"])
+            ),
+        )
+        with patch("lyrics.benchmark.process", side_effect=fake):
+            benchmark(index, self.c)
+            result = read(Path(self.c["output"]) / "benchmark.json")
+            self.assertEqual(result["summary"]["reference_lines"], 1)
+            self.assertEqual(result["summary"]["hits"], 1)
+            self.assertEqual(result["by_language"]["vi"]["word_score"], 1)
+            self.assertNotIn("line_hits", result["by_language"]["en"])
+            (self.root / "first.txt").write_text("[00:01.1]một hai ba")
+            with self.assertRaisesRegex(ValueError, "outside recording"):
+                benchmark(index, self.c)
+
+    def test_new_benchmark_excludes_previous_pilot_without_adapter(self):
+        from lyrics.benchmark import benchmark
+        from lyrics.common import digest, trial_spec
+        from lyrics.trial import controls, settings_for
+
+        trial, spec = trial_spec(self.root, "large_v3")
+        trial.mkdir(parents=True)
+        base = {"edits": 5, "tuned": False, "beam": 1, "adapter_sha256": ""}
+        for d in [trial, self.root]:
+            save(d / "manifest.jsonl", "")
+        save(
+            trial / "choice.json",
+            {
+                "winner": base,
+                "options": [base],
+                "model": spec["model"],
+                "controls": controls(settings_for(trial, spec, False, 1)),
+                "manifest_sha256": digest(trial / "manifest.jsonl"),
+            },
+        )
+        old = self.root / "old"
+        old.mkdir()
+        silence(old / "mix.wav")
+        save(
+            self.root / "songs.json",
+            [{"id": "old", "group": "Bài cũ", "split": "test"}],
+        )
+        c = dict(self.c, batch=dict(self.c["batch"], output=str(self.root)))
+        index = self.root / "test.jsonl"
+        save(self.root / "song.txt", "lời bài hát")
+        save(self.root / "song", "changed audio container")
+        item = {"audio": "song", "reference": "song.txt", "group": "bài cũ"}
+        save(index, json.dumps(item))
+        with patch("lyrics.benchmark.process", return_value=old) as run:
+            with self.assertRaisesRegex(ValueError, "overlapping"):
+                benchmark(index, c, trial="large_v3")
+            run.assert_not_called()
+            save(index, json.dumps(dict(item, group="new name")))
+            with self.assertRaisesRegex(ValueError, "Duplicate audio"):
+                benchmark(index, c, trial="large_v3")
+            self.assertEqual(run.call_args.args[-1]["model"], "large-v3")
+            save(self.root / "manifest.jsonl", "changed")
+            with self.assertRaisesRegex(ValueError, "manifest changed"):
+                benchmark(index, c, trial="large_v3")
 
     def test_language_consensus(self):
         from lyrics.audio import language_vote

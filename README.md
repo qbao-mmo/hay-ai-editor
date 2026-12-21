@@ -210,3 +210,16 @@ Sau khi chạy `python -m lyrics.trial evaluate large_v3`, chạy `python -m lyr
 Nếu lời tham chiếu có mốc đầu câu, evaluate trả về hits và line_hits cho số lượng và tỷ lệ câu khớp trong dung sai. Các câu mất từ đầu vẫn nằm trong mẫu số. Trên các mốc đã ghép, median_absolute_seconds và p90_absolute_seconds đo sai số tuyệt đối trung vị và phân vị 90 theo hạng gần nhất. median_offset_seconds dương nghĩa là máy thường đặt mốc muộn hơn tham chiếu. Khi không ghép được mốc nào, ba chỉ số này để trống.
 
 Thử nghiệm large_search dùng cùng mô hình Large V3, tăng tốc độ học LoRA từ 0,00002 lên 0,0001 và so sánh beam 1 với 3. Thay large_v3 bằng large_search trong ba lệnh huấn luyện và xác thực ở trên, sau đó chạy lệnh freeze. Mỗi lựa chọn đã chốt được lưu riêng.
+
+## Chấm một bộ kiểm tra mới bằng cấu hình đã chốt
+
+Đặt các bài mới đã nghe duyệt ở NHAC BO SUNG/Kiem tra/vi và NHAC BO SUNG/Kiem tra/en. Tạo danh sách rồi kiểm tra mã nhóm để những bản phối khác nhau của cùng một bài luôn có chung mã. Sau đó dùng tùy chọn --trial để chọn mô hình đã chốt.
+
+```sh
+python -m lyrics.holdout "NHAC BO SUNG/Kiem tra"
+python -m lyrics.benchmark "NHAC BO SUNG/Kiem tra/test.jsonl" --trial large_v3
+```
+
+Lệnh này đối chiếu dữ liệu huấn luyện và xác thực, toàn bộ đợt 10 bài và các bản ghi đã có comparison.json ở thư mục runs. Chương trình kiểm tra mã nhóm, mã tệp và tín hiệu PCM, kể cả khi dùng mô hình gốc. Đổi tốc độ, phối lại hoặc nén lại có thể làm thay đổi PCM, nên vẫn cần kiểm tra nhóm bằng tay. Khi phát hiện trùng, chương trình dừng trước khi tính điểm.
+
+Kết quả nằm ở runs/batch10/trials/large_v3/inference/benchmark.json. Các trường summary và by_language tách kết quả gộp khỏi kết quả theo ngôn ngữ. Chỉ các câu có mốc tham khảo mới tham gia điểm thời gian. Kết quả lưu mã băm của cấu hình đã chốt, danh sách và từng tệp lời. Các tệp này nằm trên máy.

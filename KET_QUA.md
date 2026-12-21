@@ -233,3 +233,11 @@ LoRA dừng sau 3 vòng. WER trung bình trên 19 đoạn validation giữ ở 3
 Cả hai ghép được 44 mốc từ đầu câu. Bốn mốc còn thiếu tính là trượt trong tỷ lệ đạt, không tham gia tính trung vị và P90. Hai bài kiểm tra từ Word vẫn chưa có mốc do người nghe xác nhận. Điểm lời gộp trên hai bài đó giữ ở 71,73%.
 
 Đã khởi chạy một lượt LoRA khác với tốc độ học 0,0001, dự kiến so sánh beam 1 và 3 trên hai bài xác thực nguyên vẹn.
+
+## Cập nhật lần 22 · Kiểm tra bài trùng trước khi chấm tập mới
+
+Lệnh benchmark nhận --trial để dùng cấu hình đã chốt, kể cả khi mô hình gốc thắng LoRA. Trên máy đã lập danh sách loại trừ gồm 13 bản ghi cũ và 68 đoạn phát triển. Khi thử đưa lại từng cặp WAV và Word của đợt 10 bài, cả 10 bị từ chối trước khi gọi nhận diện. Kiểm thử riêng cũng phát hiện bản trùng tín hiệu PCM khi đã đổi tên và vỏ tệp. Chưa thể phát hiện mọi bản phối mới của cùng bài chỉ dựa trên âm thanh.
+
+Đã bổ sung điểm theo từng ngôn ngữ, số câu có mốc và kiểm tra giới hạn thời lượng. 41 kiểm thử đạt. Chưa có thêm bản thu mới đã duyệt để tính điểm độc lập.
+
+Lượt LoRA với tốc độ học 0,0001 dừng ở vòng 3. WER trung bình trên 19 đoạn xác thực lần lượt là 35,40%, 35,56% và 35,76% so với 35,20% ở bản gốc. Đang so sánh thêm trên hai bài xác thực nguyên vẹn.
