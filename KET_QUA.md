@@ -121,3 +121,14 @@ Giữ nguyên mô hình mặc định. Dùng cờ --pilot-backbone để thử m
 | Bản còn lại | 1 | 77,11% | 62 | 6 |
 
 Đã kiểm tra 126 đoạn xuất ra, không có thời lượng âm, đoạn chồng nhau hay mốc từ ngoài câu. Đã xuất cả hai trang nghe duyệt và bốn định dạng lời cho mỗi bản. 26 kiểm thử đạt. Các điểm trên đo mức khớp với kết quả nhận diện đã có, không đo độ chính xác trên tập độc lập. Cả hai bản vẫn cách ly, chưa thay đổi checkpoint hoặc số liệu ở lần 11.
+
+## Cập nhật lần 13 · Thử mô hình trong HAY AI Editor
+
+Đã thêm lựa chọn Medium + LoRA vào Nguồn & AI Lyrics khi có checkpoint medium khớp mã xác minh. Dùng Qt chạy ẩn với Python của bản sao ứng dụng trên máy để kiểm tra chọn mô hình, lưu và mở dự án, chạy tiến trình nhận diện tách riêng rồi đọc lại cả LRC và SRT bằng mã của trình biên tập.
+
+| Trích đoạn validation | Thời lượng | Câu LRC | Câu SRT |
+|---|---:|---:|---:|
+| Tiếng Anh | 17 giây | 4 | 4 |
+| Tiếng Việt | 18 giây | 5 | 5 |
+
+Hai lần chạy đều đạt. Đây là kiểm tra đường đi của dữ liệu và khả năng đọc tệp, không chứng minh lời hoặc thời gian từng câu chính xác. Chưa thử kết xuất video hoàn chỉnh trong giao diện. Mô hình mặc định không đổi.

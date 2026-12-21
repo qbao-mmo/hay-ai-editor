@@ -197,7 +197,11 @@ class ProductStudioMixin:
             self.resolution_choice.setCurrentIndex(self.resolution_choice.findData(data['resolution']))
             if data['output_folder'] is not None:self._set_output_folder(data['output_folder'])
             self.asr_language.setCurrentIndex(max(0,self.asr_language.findData(data['asr_language'])))
-            self.asr_model.setCurrentIndex(max(0,self.asr_model.findData(data['asr_model'])))
+            index = self.asr_model.findData(data['asr_model'])
+            if index < 0:
+                QMessageBox.warning(self, 'AI Lyrics', 'Máy thiếu mô hình đã lưu trong dự án. Tạm chọn medium.')
+                index = self.asr_model.findData('medium')
+            self.asr_model.setCurrentIndex(index)
             self._migrate_single_visual()
             self._last_visual_frame=None;self._set_palette(data['palette'])
             self.aspect_choice.setCurrentIndex(self.aspect_choice.findData(data['aspect_ratio']))

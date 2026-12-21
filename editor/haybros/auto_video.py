@@ -180,7 +180,8 @@ def build_plan(audio: Path, *, lyrics_file: Path|None=None, auto_transcribe: boo
         raise FileNotFoundError(str(lyrics))
     source_mode='provided_timeline' if lyrics else 'instrumental_no_lyrics'
     if lyrics is None and auto_transcribe:
-        ok,_=ai_runtime_status()
+        from .vocal_bridge import PILOT_ID
+        ok = model_size == PILOT_ID or ai_runtime_status()[0]
         if ok:
             if progress: progress('Tạo lyrics tự động bằng Whisper trên máy…')
             import uuid

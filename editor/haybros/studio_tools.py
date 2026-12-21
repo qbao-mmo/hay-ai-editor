@@ -97,7 +97,17 @@ class StudioToolsMixin:
             QMessageBox.information(self,'AI Lyrics','Chọn audio trước.');return
         if (self.worker and self.worker.isRunning()) or (getattr(self,'lyrics_worker',None) and self.lyrics_worker.isRunning()):return
         from .lyrics import ai_runtime_status
-        ok,message=ai_runtime_status()
+        from .vocal_bridge import PILOT_ID, pilot_ready
+        if self.asr_model.currentData() == PILOT_ID:
+            if self.original_lyrics_box.toPlainText().strip():
+                QMessageBox.information(self, 'AI Lyrics', 'Chọn medium để căn lời chuẩn hoặc xóa lời chuẩn để thử Medium + LoRA.')
+                return
+            if not pilot_ready():
+                QMessageBox.warning(self, 'AI Lyrics', 'Không tìm thấy checkpoint đã xác minh. Hãy chọn medium.')
+                return
+            ok = True
+        else:
+            ok,message=ai_runtime_status()
         if not ok:
             self._install_ai_dependencies('asr');return
         # Freeze this panel while ASR runs to avoid applying results to a different song/edit.

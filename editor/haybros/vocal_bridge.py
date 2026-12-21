@@ -8,20 +8,52 @@ import subprocess
 import tomllib
 from pathlib import Path
 
+PILOT_ID = "medium-lora"
+
+
+def pilot_ready():
+    if not os.environ.get("HAY_VOCALS"):
+        return False
+    root = Path(os.environ["HAY_VOCALS"])
+    try:
+        cfg = tomllib.loads((root / "config.toml").read_text())
+        trial = root / Path(cfg["batch"]["output"]).expanduser() / "backbone"
+        info = json.loads((trial / "validation.json").read_text())
+        with (trial / "best.pt").open("rb") as f:
+            return (
+                info["model"] == "medium"
+                and hashlib.file_digest(f, "sha256").hexdigest()
+                == info["adapter_sha256"]
+                and (root / ".venv/bin/python").is_file()
+            )
+    except (OSError, KeyError, ValueError, TypeError):
+        return False
+
 
 def run(audio, base, model, language, formats, progress):
     root = Path(os.environ["HAY_VOCALS"])
     env = os.environ.copy()
     for key in ("PYTHONHOME", "PYTHONPATH", "PIP_TARGET"):
         env.pop(key, None)
+    config = tomllib.loads((root / "config.toml").read_text())
+    if model == PILOT_ID:
+        if not pilot_ready():
+            raise ValueError(
+                "Thiếu checkpoint Medium + LoRA đã xác minh. Chọn medium để dùng bản gốc."
+            )
+        output = Path(config["batch"]["output"]).expanduser() / "backbone" / "inference"
+        options = ["--pilot-backbone"]
+        env.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
+    else:
+        output = Path(config["output"]).expanduser()
+        options = ["--model", model]
     command = [
         str(root / ".venv/bin/python"),
         "-m",
         "lyrics",
         "infer",
         str(Path(audio).absolute()),
-        "--model",
-        model,
+        *options,
         "--language",
         language or "auto",
     ]
@@ -34,12 +66,8 @@ def run(audio, base, model, language, formats, progress):
         raise RuntimeError(result.stderr[-1800:])
     with open(audio, "rb") as f:
         key = hashlib.file_digest(f, "sha256").hexdigest()[:16]
-    folder = (
-        root
-        / Path(tomllib.loads((root / "config.toml").read_text())["output"]).expanduser()
-        / key
-    )
-    data = json.loads((folder / "asr.json").read_text())
+    folder = root / output / key
+    data = json.loads((folder / "timed.json").read_text())
     if not data["lines"]:
         raise ValueError("Không tìm thấy đoạn hát đủ rõ.")
     outputs = []

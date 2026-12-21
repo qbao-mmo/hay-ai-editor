@@ -138,3 +138,15 @@ python -m lyrics.recheck runs/MA_BAN_GHI --candidate "Ca sĩ" "Tên bài" --onli
 Lệnh chỉ gửi nghệ sĩ và tên bài đến LRCLIB. Bỏ --online để đọc bộ nhớ đệm, thêm --refresh cùng --online để tra lại. Phần [recheck] trong config.toml đặt ngưỡng. Mỗi đoạn cần ít nhất 35 đơn vị nhận diện. Khi có khoảng trống từ 35 giây, chương trình so khớp cả bản và từng phần theo khoảng cách chỉnh sửa trên từ. Chỉ chia khi có ít nhất hai bài khác nhau, mọi phần đều đạt 0,55 và điểm gộp tăng tối thiểu 0,10. Đây là điểm tương đồng văn bản.
 
 Kết quả tra nằm trong recheck/report.json. Bản nháp đạt ngưỡng nằm trong recheck/draft.txt. Tùy chọn --align căn từng phần trên giọng của bản ghi, bỏ mốc của bản tra cứu, giữ nguyên đoạn nhận diện chưa khớp, xuất phụ đề và trang review-recheck.html. Mở trang đó để nghe và sửa từng câu. Không dùng trực tiếp bản nháp làm nhãn đã duyệt hoặc đáp án đánh giá. Lệnh giữ nguyên Word, reference.txt, bộ train và kết quả blind.
+
+### Chạy Medium + LoRA trong ứng dụng
+
+Mở **HAY Editor Vocals.command** rồi vào **Nguồn & AI Lyrics**. Khi trọng số medium trong backbone/best.pt có mã SHA-256 trùng với báo cáo validation, danh sách mô hình có thêm **Medium + LoRA (thử nghiệm)**. Chọn ngôn ngữ, để trống ô lời chuẩn và bấm **Tạo lyrics từ audio**. Nếu cần căn bản lời có sẵn, chọn medium. Bản cài trong Applications giữ nguyên.
+
+Lựa chọn mô hình được lưu trong dự án. Khi mở dự án trên máy thiếu checkpoint, ứng dụng cảnh báo và tạm chọn medium. Git chỉ lưu mã nguồn. Cần tự huấn luyện hoặc dùng trọng số cục bộ cùng validation.json tương ứng.
+
+Có thể thử quy trình bằng Qt chạy ẩn sau khi đã cài thư viện giao diện và tạo checkpoint. Thay đường dẫn bằng một bản ghi có giọng hát. Kết quả thử được ghi vào thư mục tạm.
+
+```sh
+HAY_VOCALS="$PWD" PYTHONPATH="$PWD/editor" .venv/bin/python integration/check_lora.py "bai-hat.wav" --language vi
+```
