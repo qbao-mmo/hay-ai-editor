@@ -1,0 +1,128 @@
+"""Select learning rate on development clips only, before opening test reports."""
+
+import argparse
+import json
+import shutil
+from pathlib import Path
+
+from .common import C, digest, read, save
+from .pilot import fit
+from .sync import evaluate
+
+
+def baseline(root, t):
+    import torch
+    import whisper
+
+    from .ingest import norm
+    from .metal import load
+
+    torch.set_num_threads(t["threads"])
+    model = load(t["model"], t["device"])
+    scores = []
+    with torch.no_grad():
+        for s in (root / "manifest.jsonl").read_text().splitlines():
+            row = json.loads(s)
+            if row["split"] != "validation":
+                continue
+            audio = whisper.load_audio(str(root / row["audio"]))
+            mel = whisper.log_mel_spectrogram(
+                whisper.pad_or_trim(audio), n_mels=model.dims.n_mels
+            ).to(model.device)
+            options = whisper.DecodingOptions(
+                language=row["language"], without_timestamps=True, fp16=False
+            )
+            pred = whisper.decode(model, mel, options).text
+            scores.append(
+                evaluate(
+                    [{"text": row["text"], "start": None}],
+                    [{"text": norm(pred)}],
+                    C["tolerance"],
+                )
+            )
+    return {k: sum(r[k] for r in scores) / len(scores) for k in ("wer", "cer")}
+
+
+def prepare(root, alt):
+    """Share only development chunks with the new trial directory."""
+    alt.mkdir(exist_ok=True)
+    manifest = root / "manifest.jsonl"
+    target = alt / "manifest.jsonl"
+    if target.exists() and digest(manifest) != digest(target):
+        raise ValueError("Use a fresh trial directory for new data")
+    for line in manifest.read_text().splitlines():
+        row = json.loads(line)
+        chunk = Path(row["audio"])
+        if (
+            row["split"] not in {"train", "validation"}
+            or chunk.is_absolute()
+            or ".." in chunk.parts
+            or len(chunk.parts) != 3
+            or chunk.parts[1] != "chunks"
+        ):
+            raise ValueError("Expected development chunks only")
+        src, dst = root / chunk.parent, alt / chunk.parent
+        if not dst.exists():
+            dst.parent.mkdir(exist_ok=True)
+            dst.symlink_to(src.resolve(), target_is_directory=True)
+    shutil.copyfile(manifest, target)
+
+
+def backbone_trial(root, t):
+    alt = root / "backbone"
+    prepare(root, alt)
+    settings = dict(t, model=C["model"], lr=t["second_lr"])
+    base = baseline(alt, settings)
+    print("validation base", base, flush=True)
+    fit(alt, settings)
+    history = read(alt / "history.json")
+    epoch = min(range(len(history)), key=lambda i: history[i]["wer"])
+    score = history[epoch]["wer"]
+    report = {
+        "model": settings["model"],
+        "lr": settings["lr"],
+        "base": base,
+        "history": history,
+        "epoch": epoch + 1,
+        "wer": score,
+        "better_than_base": score < base["wer"],
+        "adapter_sha256": digest(alt / "best.pt"),
+    }
+    save(alt / "validation.json", report)
+    print(report)
+
+
+def select(root, t):
+    alt = root / "conservative"
+    prepare(root, alt)
+    # Resume or validate the primary run before comparing trials.
+    fit(root, t)
+    base = baseline(root, t)
+    print("validation base", base, flush=True)
+    fit(alt, dict(t, lr=t["second_lr"]))
+    trials = [read(root / "history.json"), read(alt / "history.json")]
+    best = min(
+        (r["wer"], i, epoch + 1)
+        for i, history in enumerate(trials)
+        for epoch, r in enumerate(history)
+    )
+    path = [root, alt][best[1]] / "best.pt"
+    shutil.copyfile(path, root / "selected.pt")
+    report = {
+        "base": base,
+        "adapter_sha256": digest(path),
+        "histories": trials,
+        "lr": [t["lr"], t["second_lr"]][best[1]],
+        "epoch": best[2],
+        "wer": best[0],
+        "better_than_base": best[0] < base["wer"],
+    }
+    save(root / "validation.json", report)
+    print(report)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--backbone", action="store_true")
+    run = backbone_trial if parser.parse_args().backbone else select
+    run(Path(C["batch"]["output"]), C["batch"])

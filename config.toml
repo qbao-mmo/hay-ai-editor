@@ -52,6 +52,10 @@ context_similarity = 0.52
 max_segments = 3
 max_gap = 1.5
 
+[output_filter]
+repeat_threshold = 16
+repeat_keep = 3
+
 [timing]
 frame_ms = 20
 max_leading_silence = 0.35
@@ -78,3 +82,4 @@ loop_max_diversity = 0.23
 retry_window = 10
 max_pair_wer = 0.85
 min_pair_lines = 3
+second_lr = 0.00002

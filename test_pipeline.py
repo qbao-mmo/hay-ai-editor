@@ -364,7 +364,18 @@ class Pipeline(unittest.TestCase):
         from lyrics.pilot_data import anchors
 
         reference = parse("một hai ba bốn năm sáu\nbảy tám chín mười")
-        source = ["một", "hai", "sai", "bốn", "năm", "sáu", "bảy", "tám", "chín", "mười"]
+        source = [
+            "một",
+            "hai",
+            "sai",
+            "bốn",
+            "năm",
+            "sáu",
+            "bảy",
+            "tám",
+            "chín",
+            "mười",
+        ]
         hyp = [
             {
                 "words": [
@@ -388,3 +399,36 @@ class Pipeline(unittest.TestCase):
 
         self.assertFalse(looping({"text": "hát lên " * 3}, C["batch"]))
         self.assertTrue(looping({"text": "hát lên " * 70}, C["batch"]))
+
+    def test_subtitles_cap_extreme_runs_without_changing_raw_or_times(self):
+        from lyrics.loops import clean_output
+
+        text = "Ooo ơ" + "i" * 100 + " 2026"
+        word = {"word": text, "start": 1.0, "end": 4.0}
+        raw = {"lines": [{"text": text, "words": [word]}]}
+        result = clean_output(None, raw, C)
+        row = result["lines"][0]
+        self.assertEqual(row["text"], "Ooo ơiii 2026")
+        self.assertEqual(row["words"][0], dict(word, word=row["text"]))
+        self.assertEqual(raw["lines"][0]["words"][0]["word"], text)
+        self.assertEqual(clean_output(None, result, C), result)
+
+    def test_trial_excludes_held_out_audio(self):
+        from lyrics.selection import prepare
+
+        manifest = self.root / "manifest.jsonl"
+        save(manifest, json.dumps({"audio": "song/chunks/001.wav", "split": "test"}))
+        with self.assertRaisesRegex(ValueError, "development chunks"):
+            prepare(self.root, self.root / "alternate")
+
+    def test_pilot_cache_controls(self):
+        from lyrics.batch import inference_settings
+
+        original = inference_settings(C)
+        self.assertEqual(
+            original, inference_settings(dict(C, batch=dict(C["batch"], lr=0.002)))
+        )
+        self.assertNotEqual(
+            original,
+            inference_settings(dict(C, batch=dict(C["batch"], retry_window=5))),
+        )

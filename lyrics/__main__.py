@@ -78,7 +78,9 @@ def process(p, mode="run", online=False, c=C):
     vocals = stage(
         "separation",
         [key, c["separator"]],
-        lambda tmp: isolate(p, tmp, c),
+        lambda tmp: isolate(
+            p, tmp, dict(c, device=c.get("separator_device", c["device"]))
+        ),
         "vocals.wav",
     )
     language = hint
@@ -136,10 +138,22 @@ def process(p, mode="run", online=False, c=C):
         ],
         lambda: recover(vocals, raw, c),
     )
+    from .loops import clean_output
+
     timed = stage(
         "timed",
-        [digest(root / "asr.json"), digest(vocals), c["timing"]],
-        lambda: trim_silent_words(vocals, asr, c),
+        [
+            digest(root / "asr.json"),
+            digest(root / "first_pass.state.json"),
+            digest(vocals),
+            c["timing"],
+            c["output_filter"],
+            {
+                key: c["batch"][key]
+                for key in ("loop_min_words", "loop_max_diversity", "retry_window")
+            },
+        ],
+        lambda: clean_output(vocals, trim_silent_words(vocals, asr, c), c),
     )
     export(root / "blind", reflow(timed["lines"], c))
     if mode == "infer":
@@ -148,9 +162,9 @@ def process(p, mode="run", online=False, c=C):
         (root / "aligned.state.json").unlink(missing_ok=True)
     if pair["lines"]:
         report = evaluate(pair["lines"], asr["lines"], c["tolerance"])
-        report["export_line_hits"] = evaluate(
-            pair["lines"], timed["lines"], c["tolerance"]
-        ).get("line_hits")
+        exported = evaluate(pair["lines"], timed["lines"], c["tolerance"])
+        for metric in ("wer", "cer", "line_hits"):
+            report["export_" + metric] = exported.get(metric)
         report["flags"] = pair["flags"].copy()
         if 1 - report["wer"] < c["min_similarity"]:
             report["flags"].append("text mismatch")
@@ -186,8 +200,25 @@ def main():
     )
     parser.add_argument("paths", type=Path, nargs="*")
     parser.add_argument("--model")
+    parser.add_argument("--pilot", action="store_true")
     parser.add_argument("--online", action="store_true")
     args = parser.parse_args()
+    if args.pilot:
+        if args.mode != "infer" or args.model:
+            parser.error("Use --pilot with infer and no --model")
+        t = C["batch"]
+        adapter = Path(t["output"]) / "selected.pt"
+        if not adapter.exists():
+            parser.error("Missing selected.pt")
+        C.update(
+            model=t["model"],
+            adapter=str(adapter),
+            device=t["device"],
+            threads=t["threads"],
+            beam=1,
+            separator_device=C["device"],
+            output=str(Path(t["output"]) / "inference"),
+        )
     root = Path(C["output"]).expanduser()
     root.mkdir(exist_ok=True, parents=True)
     if args.mode == "approve":

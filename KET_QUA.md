@@ -80,3 +80,19 @@ Nhận diện tự động tổng hợp xác suất từ tối đa ba đoạn gi
 ## Cập nhật lần 9
 
 Đã nhập 10 cặp WAV và Word không có mốc thời gian. Hai cặp tiếng Anh không có câu nào đạt ngưỡng khớp nên đang được cách ly. Đã thêm bộ lọc lặp bất thường và nhận diện lại trên cửa sổ ngắn. Thử cập nhật LoRA trên Metal thành công, lưu được checkpoint. 19 kiểm thử đạt. Đây là báo cáo trước khi đo mô hình trên hai bài kiểm tra giữ riêng.
+
+## Cập nhật lần 10 · Huấn luyện song ngữ
+
+Đã tách giọng 10 bản ghi. Sau khi loại 2 cặp tiếng Anh không có câu đạt ngưỡng, 4 bài cung cấp 49 đoạn huấn luyện (482,9 giây) và 2 bài cung cấp 19 đoạn validation (135,7 giây). Hai bài còn lại được giữ nguyên để kiểm tra, mỗi ngôn ngữ một bài. Lời Word do người dùng cung cấp, mốc cắt được suy ra tự động và chưa nghe duyệt từng đoạn.
+
+Whisper small với LoRA hạng 8 trên GPU Apple. WER trung bình theo đoạn validation giảm từ 43,42% xuống 42,44%. Hai tốc độ học 0,0001 và 0,00002 cho cùng mức tốt nhất. Theo thứ tự ưu tiên, chọn vòng 1 của lượt 0,0001. Cả hai lượt dừng sau vòng 3. Bản ghi kiểm tra không tham gia cập nhật trọng số hoặc chọn checkpoint. Đã chạy lại checkpoint được chọn và xác nhận kết quả trùng khớp.
+
+| Tập kiểm tra nguyên bài | Đơn vị tham chiếu | WER small gốc | WER small + LoRA | CER gốc | CER LoRA |
+|---|---:|---:|---:|---:|---:|
+| Tiếng Anh | 363 | 33,33% | 32,51% | 93,26% | 91,89% |
+| Tiếng Việt | 454 | 46,26% | 47,14% | 36,49% | 38,12% |
+| Gộp | 817 | 40,51% | 40,64% | 61,61% | 61,91% |
+
+Tổng số phép sửa tăng từ 331 lên 332. Điểm 1 − WER giảm từ 59,49% xuống 59,36%. Không có bài nào đúng toàn bộ. WER tính theo đơn vị tách bằng khoảng trắng sau chuẩn hóa, CER theo tổng ký tự không có khoảng trắng. Một âm bị lặp thành chuỗi 889 ký tự ở cả hai đầu ra tiếng Anh làm CER tăng mạnh. Đã bổ sung giới hạn lặp khi xuất phụ đề sau phép đo và giữ nguyên điểm thô đã ghi.
+
+Chưa triển khai LoRA small làm mặc định. Không thể chấm mốc thời gian vì lời Word thiếu mốc người nghe xác nhận. 22 kiểm thử đạt. Đã thử lệnh infer --pilot với video mẫu và xuất đủ bốn tệp. Trọng số, bản thu, lời và đầu ra chi tiết chỉ lưu cục bộ.

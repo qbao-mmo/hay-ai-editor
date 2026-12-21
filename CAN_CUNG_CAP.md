@@ -18,3 +18,9 @@ Mỗi bài đặt hai tệp cùng tên, ví dụ `Ca sĩ - Tên bài (FG Remix).
 - Đợt kiểm tra đầu tiên đặt 5 bài Việt vào `NHAC BO SUNG/Kiem tra/vi` và 5 bài Anh vào `NHAC BO SUNG/Kiem tra/en`. Mỗi bài cần một tệp âm thanh hoặc video và một tệp LRC hoặc TXT có cùng tên gốc.
 - Nhạc được phép huấn luyện đặt riêng trong `NHAC BO SUNG/Huan luyen/vi` hoặc `NHAC BO SUNG/Huan luyen/en`. Không dùng bài kiểm tra hoặc bản phối khác của cùng bài để huấn luyện.
 - Dữ liệu này được loại khỏi Git. Không cần cung cấp đồng thời cả video và audio.
+
+## Bổ sung sau đợt 5 bài Việt và 5 bài Anh
+
+- Ưu tiên sửa hai cặp tiếng Anh đang bị cách ly. Tên bài ghi trong runs/batch10/BAO_CAO.md trên máy. Chỉ cần thay bản thu hoặc lời để hai tệp cùng phiên bản.
+- Để chấm thời gian, ưu tiên LRC có mốc đầu câu đã nghe kiểm tra cho hai bài giữ riêng. Nếu chỉ có TXT hoặc Word vẫn có thể đánh giá lời.
+- Để kiểm tra phiên bản tiếp theo sau khi đã xem kết quả, cần thêm bài chưa dùng trong các lượt trước. Ưu tiên mỗi ngôn ngữ ít nhất một bản thu kèm lời chính xác. Chỉ cần một trong WAV, MP3 hoặc video cho mỗi bài.

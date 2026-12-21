@@ -69,3 +69,24 @@ def repair(wav, result, c):
                         )
             start = stop
     return dict(result, lines=cleaned)
+
+
+def clean_output(wav, timed, c):
+    """Keep raw predictions intact and shorten extreme runs in subtitle text."""
+    import re
+
+    cfg = c["output_filter"]
+    threshold, keep = cfg["repeat_threshold"], cfg["repeat_keep"]
+    if not 0 < keep < threshold:
+        raise ValueError("Invalid repeated letter limits")
+    pattern = re.compile(rf"([^\W\d_])\1{{{threshold - 1},}}")
+
+    def shorten(text):
+        return pattern.sub(lambda match: match[1] * keep, text)
+
+    result = repair(wav, timed, c)
+    rows = []
+    for row in result["lines"]:
+        words = [dict(w, word=shorten(w["word"])) for w in row["words"]]
+        rows.append(dict(row, text=shorten(row["text"]), words=words))
+    return dict(result, lines=rows)

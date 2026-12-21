@@ -21,13 +21,26 @@ def config(adapter=""):
     )
 
 
+def inference_settings(c):
+    # Pilot scores use the original decoder output, before display formatting.
+    out = {
+        k: v for k, v in c.items() if k not in ("train", "reference", "output_filter")
+    }
+    out["batch"] = {
+        k: c["batch"][k]
+        for k in ("loop_min_words", "loop_max_diversity", "retry_window")
+    }
+    return out
+
+
 def predict(root, kind, wait=False):
     import time
 
     rows = read(root / "songs.json")
-    c = config(str(root / "best.pt") if kind == "candidate" else "")
+    weights = {"selected": "selected.pt", "candidate": "best.pt"}
+    c = config(str(root / weights[kind]) if kind in weights else "")
     for row in rows:
-        if (row["split"] == "test") != (kind in ("base", "candidate")):
+        if (row["split"] == "test") != (kind in ("base", "candidate", "selected")):
             continue
         d = root / row["id"]
         wav = d / "vocals.wav"
@@ -36,7 +49,7 @@ def predict(root, kind, wait=False):
             time.sleep(4)
         if not wav.exists():
             raise FileNotFoundError(wav)
-        settings = dict(c, language=row["language"])
+        settings = inference_settings(dict(c, language=row["language"]))
         dest = d / kind
         dest.mkdir(exist_ok=True)
         signature = [
@@ -44,10 +57,12 @@ def predict(root, kind, wait=False):
             settings,
             digest(Path(c["adapter"])) if c["adapter"] else "",
         ]
-        if (dest / "complete.json").exists() and read(
-            dest / "complete.json"
-        ) == signature:
-            continue
+        if (dest / "complete.json").exists() and (dest / "asr.json").exists():
+            cached = read(dest / "complete.json")
+            cached[1] = inference_settings(cached[1])
+            if cached == signature:
+                continue
+        (dest / "complete.json").unlink(missing_ok=True)
         print("transcribing", kind, row["id"], flush=True)
         raw = transcribe(wav, settings)
         save(dest / "raw.json", raw)
@@ -62,7 +77,7 @@ def predict(root, kind, wait=False):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("kind", choices=["alignment", "base", "candidate"])
+    p.add_argument("kind", choices=["alignment", "base", "candidate", "selected"])
     p.add_argument("--wait", action="store_true")
     args = p.parse_args()
     predict(Path(C["batch"]["output"]), args.kind, args.wait)

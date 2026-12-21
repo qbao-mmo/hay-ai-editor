@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
+from .batch import inference_settings
 from .common import C, digest, read, save
 from .ingest import parse
 from .provenance import group_id, pcm_id
@@ -23,12 +24,14 @@ def fit(root, t):
     )
 
 
-def compare(root, t):
+def compare(root, t, selected=False):
     import torch
 
-    state = torch.load(root / "best.pt", map_location="cpu", weights_only=True)
+    weights = root / ("selected.pt" if selected else "best.pt")
+    state = torch.load(weights, map_location="cpu", weights_only=True)
     dev = state["development"]
     recordings = set(dev["recordings"])
+    groups = set(dev["groups"])
     known = set(dev["mix_pcm"]) | set(dev["chunks"])
     rows = []
     for song in read(root / "songs.json"):
@@ -39,10 +42,11 @@ def compare(root, t):
         if (
             song["id"] in recordings
             or pcm in known
-            or group_id(song["group"]) in dev["groups"]
+            or group_id(song["group"]) in groups
         ):
             raise ValueError("Overlapping evaluation")
         recordings.add(song["id"])
+        groups.add(group_id(song["group"]))
         known.add(pcm)
         if digest(d / "reference.txt") != song["reference_sha256"]:
             raise ValueError("Changed reference")
@@ -54,18 +58,19 @@ def compare(root, t):
         }
         controls = []
         for name in ["base", "candidate"]:
-            vocal, settings, adapter = read(d / name / "complete.json")
+            path = d / ("selected" if selected and name == "candidate" else name)
+            vocal, settings, adapter = read(path / "complete.json")
             if (
                 vocal != digest(d / "vocals.wav")
                 or settings["model"] != state["model"]
-                or adapter != (digest(root / "best.pt") if name == "candidate" else "")
+                or settings["language"] != song["language"]
+                or adapter != (digest(weights) if name == "candidate" else "")
             ):
                 raise ValueError("Stale predictions")
-            for key in ("adapter", "batch"):
-                settings.pop(key, None)
-            controls.append(settings)
+            settings.pop("adapter", None)
+            controls.append(inference_settings(settings))
             result[name] = evaluate(
-                truth, read(d / name / "asr.json")["lines"], C["tolerance"]
+                truth, read(path / "asr.json")["lines"], C["tolerance"]
             )
         if controls[0] != controls[1]:
             raise ValueError("Mismatched inference parameters")
@@ -88,15 +93,18 @@ def compare(root, t):
     report = {
         "songs": rows,
         "overall": overall,
-        "adapter_sha256": digest(root / "best.pt"),
+        "adapter_sha256": digest(weights),
     }
-    save(root / "evaluation.json", report)
+    save(root / ("selected-evaluation.json" if selected else "evaluation.json"), report)
     print(json.dumps(report, indent=2))
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("action", choices=["fit", "compare"])
+    p.add_argument("action", choices=["fit", "compare", "selected"])
     args = p.parse_args()
     t = C["batch"]
-    (fit if args.action == "fit" else compare)(Path(t["output"]), t)
+    if args.action == "fit":
+        fit(Path(t["output"]), t)
+    else:
+        compare(Path(t["output"]), t, selected=args.action == "selected")

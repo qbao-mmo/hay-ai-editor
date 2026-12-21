@@ -102,12 +102,19 @@ python -m pip install python-docx
 python -m lyrics.songbook "/duong/dan/thu-muc-10-bai" --separate
 python -m lyrics.batch alignment
 python -m lyrics.pilot_data
-python -m lyrics.pilot fit
+export PYTORCH_ENABLE_MPS_FALLBACK=1
+python -m lyrics.selection
 python -m lyrics.batch base
-python -m lyrics.batch candidate
-python -m lyrics.pilot compare
+python -m lyrics.batch selected
+python -m lyrics.pilot selected
 ```
 
 Mỗi ngôn ngữ dành bài cuối theo thứ tự đường dẫn cho kiểm tra độc lập và bài áp cuối cho validation. Nếu bài validation bị loại và còn ít nhất hai bài phù hợp, chuyển bài train cuối cùng cùng ngôn ngữ sang validation. Kiểm tra songs.json trước khi huấn luyện. selection.json phản ánh phân chia cuối cùng. Không thêm bản phối khác của bài kiểm tra vào dữ liệu phát triển.
 
-Chế độ thử chỉ dùng chữ từ Word làm nhãn và mốc từ nhận diện để cắt âm thanh. Chỉ chọn các câu có điểm khớp tối thiểu cùng mốc hai đầu, loại cặp sai khác nhiều. Nhãn này chưa được con người nghe duyệt. Dữ liệu thử tách biệt với manifest được duyệt bằng lệnh approve. Checkpoint được chọn theo WER trung bình trên các đoạn validation. evaluation.json đo WER và CER trên bản thu kiểm tra nguyên bài. Không chấm thời gian từ lời Word thiếu mốc.
+Chế độ thử chỉ dùng chữ từ Word làm nhãn và mốc từ nhận diện để cắt âm thanh. Chỉ chọn các câu có điểm khớp tối thiểu cùng mốc hai đầu, loại cặp sai khác nhiều. Nhãn này chưa được con người nghe duyệt. Dữ liệu thử tách biệt với manifest được duyệt bằng lệnh approve. Checkpoint được chọn theo WER trung bình trên các đoạn validation. selected-evaluation.json đo WER và CER trên bản thu kiểm tra nguyên bài. Không chấm thời gian từ lời Word thiếu mốc.
+
+Lệnh `lyrics.selection` chạy hoặc tiếp tục hai lượt LoRA với lr và second_lr. Chọn WER thấp nhất trên validation, khi hòa ưu tiên lượt đầu rồi vòng sớm hơn. Xem validation.json và selected.pt. Lệnh `python -m lyrics.selection --backbone` thử riêng mô hình mặc định với second_lr, cùng tập phát triển, lưu trong backbone/. Khi đổi dữ liệu, dùng thư mục output mới ở phần [batch] để bảo toàn kết quả cũ. Đặt biến PYTORCH_ENABLE_MPS_FALLBACK trước các lệnh dùng MPS nếu máy cần chuyển một số phép tính sang CPU.
+
+Để thử checkpoint small trên bản ghi mới, chạy `python -m lyrics infer "bai-hat.wav" --language vi --pilot`. Đổi vi thành en nếu hát tiếng Anh. Kết quả nằm trong runs/batch10/inference/. Lệnh này dùng selected.pt kể cả khi kết quả kém hơn mô hình gốc. Bỏ --pilot để dùng cấu hình thông thường.
+
+Khi xuất phụ đề, timed.json lưu kết quả sau khi hiệu chỉnh mốc và xử lý lặp. Các dòng có quá nhiều từ lặp được giải mã lại theo cửa sổ ngắn. Phần [output_filter] rút gọn chuỗi cùng một chữ cái lặp ít nhất 16 lần xuống 3 lần, giữ nguyên mốc từ. comparison.json có thêm export_wer và export_cer. Điểm thí nghiệm trong selected-evaluation.json tính trước phần rút gọn ký tự để so sánh với kết quả gốc của cả hai lượt.
