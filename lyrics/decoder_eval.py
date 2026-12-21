@@ -6,7 +6,7 @@ from pathlib import Path
 
 from rapidfuzz.distance import Levenshtein
 
-from .audio import recover, transcribe, trim_silent_words
+from .audio import RECOVERY_VERSION, recover, transcribe, trim_silent_words
 from .batch import config, inference_settings
 from .common import C, digest, read, save, trial_spec
 from .ingest import parse
@@ -68,7 +68,29 @@ def current(path, identity, raw_digest=None):
     return saved == identity
 
 
-def decode(root, out, c, song):
+def reusable_first_pass(source, identity):
+    """Reuse model output only when audio, weights and first-pass settings match."""
+    if not (source / "state.json").is_file() or not (source / "raw.json").is_file():
+        return False
+    recovery = source / "asr.state.json"
+    if recovery.exists() and read(recovery)[0].split(":")[-1] != digest(
+        source / "raw.json"
+    ):
+        return False
+    prior = read(source / "state.json")
+    if prior[:2] != identity[:2]:
+        return False
+
+    def first_pass(settings):
+        cfg = inference_settings(settings)
+        for key in ("retry_relative_db", "retry_break_seconds", "adapter", "output"):
+            cfg.pop(key, None)
+        return cfg
+
+    return first_pass(prior[2]) == first_pass(identity[2])
+
+
+def decode(root, out, c, song, *, reuse=None):
     d = root / song["id"]
     wav = d / "vocals.wav"
     dest = out / str(c["beam"]) / song["id"]
@@ -81,12 +103,16 @@ def decode(root, out, c, song):
     state = dest / "state.json"
     if not (dest / "raw.json").exists() or not current(state, identity):
         state.unlink(missing_ok=True)
-        save(dest / "raw.json", transcribe(wav, c))
+        source = reuse / str(c["beam"]) / song["id"] if reuse else None
+        if source and reusable_first_pass(source, identity):
+            save(dest / "raw.json", read(source / "raw.json"))
+        else:
+            save(dest / "raw.json", transcribe(wav, c))
         save(state, identity)
         (dest / "asr.state.json").unlink(missing_ok=True)
     raw = read(dest / "raw.json")
     recovery = dest / "asr.state.json"
-    key = ["bounded-recovery-v2:" + digest(dest / "raw.json"), identity]
+    key = [RECOVERY_VERSION + ":" + digest(dest / "raw.json"), identity]
     if not (dest / "asr.json").exists() or not current(recovery, identity, key[0]):
         save(dest / "asr.json", recover(wav, raw, c))
         save(recovery, key)

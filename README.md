@@ -223,3 +223,15 @@ python -m lyrics.benchmark "NHAC BO SUNG/Kiem tra/test.jsonl" --trial large_v3
 Lệnh này đối chiếu dữ liệu huấn luyện và xác thực, toàn bộ đợt 10 bài và các bản ghi đã có comparison.json ở thư mục runs. Chương trình kiểm tra mã nhóm, mã tệp và tín hiệu PCM, kể cả khi dùng mô hình gốc. Đổi tốc độ, phối lại hoặc nén lại có thể làm thay đổi PCM, nên vẫn cần kiểm tra nhóm bằng tay. Khi phát hiện trùng, chương trình dừng trước khi tính điểm.
 
 Kết quả nằm ở runs/batch10/trials/large_v3/inference/benchmark.json. Các trường summary và by_language tách kết quả gộp khỏi kết quả theo ngôn ngữ. Chỉ các câu có mốc tham khảo mới tham gia điểm thời gian. Kết quả lưu mã băm của cấu hình đã chốt, danh sách và từng tệp lời. Các tệp này nằm trên máy.
+
+## So sánh ngưỡng nghe lại
+
+Sau khi chốt large_v3, chạy `python -m lyrics.trial freeze large_soft`. Lệnh dùng hai bài xác thực, cùng trọng số và cùng beam với large_v3. Tham số retry_relative_db ở [trials.large_soft] tăng từ 8 lên 12 dB để tìm thêm đoạn giọng nhỏ. Mức sàn tuyệt đối retry_db vẫn giữ nguyên. Các thay đổi chỉ ảnh hưởng tới những khoảng trống đủ dài sau lần nhận diện đầu tiên.
+
+Kết quả so sánh nằm ở trials/large_soft/recovery-validation.json trong thư mục đợt huấn luyện. Chỉ khi giảm tổng số lỗi trên bài xác thực mới ghi choice.json cho cấu hình này. Nếu có choice.json, dùng `python -m lyrics.trial evaluate large_soft` để chấm lại hai bài đã giữ riêng. Chỉ dùng lại lượt nhận diện đầu khi tín hiệu giọng, trọng số và tham số nhận diện tương ứng khớp. Mỗi lần thay đổi cấu hình cần đặt tên thử nghiệm mới.
+
+Lệnh batch trong quy trình ban đầu lưu riêng trạng thái nhận diện đầu và phiên bản bước nghe lại. Chạy lại lệnh sau khi bị ngắt để tiếp tục. Nếu thiếu một trong bốn định dạng đầu ra, chương trình xử lý lại từ kết quả nhận diện còn hợp lệ.
+
+Hai thử nghiệm tiếp theo dùng cùng thủ tục với tên large_soft14 và large_pauses. Cả hai sử dụng ngưỡng tương đối 14 dB. Riêng large_pauses tách đoạn khi giọng nhỏ hơn mức sàn liên tục ít nhất 3 giây, giới hạn cả vùng âm thanh phụ trong từng cửa sổ. Dùng retry_break_seconds ở mục thử nghiệm để điều chỉnh. Bản Large V3 ban đầu vẫn có thể chọn trong giao diện. Nếu hai lượt huấn luyện chọn đúng cùng trọng số và tham số, giao diện chỉ hiện một lựa chọn.
+
+Trong **HAY Editor Vocals.command** → **Nguồn & AI Lyrics**, tùy chọn **Giọng nhỏ · large-v3 · 14 dB · ngắt 3 s** tương ứng với large_pauses. Để trống ô lời chuẩn và chọn vi hoặc en. Có thể chạy trực tiếp bằng `python -m lyrics infer "bai-moi.wav" --language vi --trial large_pauses`. Thao tác này cần cấu hình đã chốt trên máy. Không thay đổi mô hình mặc định của ứng dụng.

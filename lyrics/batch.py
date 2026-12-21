@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from .audio import recover, transcribe, trim_silent_words
+from .audio import RECOVERY_VERSION, recover, transcribe, trim_silent_words
 from .common import C, digest, read, save
 from .loops import repair
 from .sync import export, reflow
@@ -78,21 +78,51 @@ def predict(root, kind, wait=False, *, backbone=False):
             settings,
             digest(Path(c["adapter"])) if c["adapter"] else "",
         ]
-        if (dest / "complete.json").exists() and (dest / "asr.json").exists():
-            cached = read(dest / "complete.json")
+        complete = dest / "complete.json"
+        raw_file = dest / "raw.json"
+        first = dest / "first_pass.state.json"
+        version = dest / "recovery.state.json"
+        reuse = False
+        if first.is_file() and raw_file.is_file():
+            reuse = read(first) == [signature, digest(raw_file)]
+        if complete.is_file() and raw_file.is_file():
+            cached = read(complete)
             cached[1] = inference_settings(cached[1])
             if cached == signature:
-                continue
-        (dest / "complete.json").unlink(missing_ok=True)
+                if not first.exists():
+                    reuse = True  # Migrate complete runs predating first-pass state.
+                if (
+                    reuse
+                    and version.is_file()
+                    and read(version) == [RECOVERY_VERSION]
+                    and all(
+                        (dest / name).is_file()
+                        for name in (
+                            "asr.json",
+                            "unfiltered.json",
+                            "lyrics.lrc",
+                            "lyrics.words.lrc",
+                            "lyrics.srt",
+                            "lyrics.txt",
+                        )
+                    )
+                ):
+                    continue
+        complete.unlink(missing_ok=True)
         print("transcribing", kind, row["id"], flush=True)
-        raw = transcribe(wav, settings)
-        save(dest / "raw.json", raw)
+        if reuse:
+            raw = read(raw_file)
+        else:
+            raw = transcribe(wav, settings)
+            save(raw_file, raw)
+        save(first, [signature, digest(raw_file)])
         initial = trim_silent_words(wav, recover(wav, raw, settings), settings)
         save(dest / "unfiltered.json", initial)
         result = repair(wav, initial, settings)
         save(dest / "asr.json", result)
         export(dest, reflow(result["lines"], settings))
-        save(dest / "complete.json", signature)
+        save(version, [RECOVERY_VERSION])
+        save(complete, signature)
         print("done", row["id"], len(result["lines"]), flush=True)
 
 

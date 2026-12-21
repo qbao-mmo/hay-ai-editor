@@ -4,7 +4,14 @@ import sys
 import time
 import traceback
 
-from .audio import detect_song_language, isolate, recover, transcribe, trim_silent_words
+from .audio import (
+    RECOVERY_VERSION,
+    detect_song_language,
+    isolate,
+    recover,
+    transcribe,
+    trim_silent_words,
+)
 from .common import C, Path, digest, json, read, save
 from .ingest import (
     discover,
@@ -134,7 +141,8 @@ def process(p, mode="run", online=False, c=C, *, refs=None):
     asr = stage(
         "asr",
         [
-            "bounded-recovery-v2",
+            RECOVERY_VERSION,
+            *([c["retry_break_seconds"]] if "retry_break_seconds" in c else []),
             digest(root / "first_pass.json"),
             digest(root / "first_pass.state.json"),
             params(

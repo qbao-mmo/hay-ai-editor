@@ -797,6 +797,118 @@ class Pipeline(unittest.TestCase):
             decode(self.root, output, c, item)
             self.assertEqual(transcribe.call_count, 1)
             self.assertEqual(recover.call_count, 2)
+            # A changed recovery threshold invalidates recovery, not model output.
+            softer = dict(c, retry_relative_db=c["retry_relative_db"] + 4)
+            decode(self.root, self.root / "soft", softer, item, reuse=output)
+            self.assertEqual(transcribe.call_count, 1)
+            self.assertEqual(recover.call_count, 3)
+            decode(
+                self.root,
+                self.root / "new",
+                dict(softer, language="vi"),
+                item,
+                reuse=output,
+            )
+            self.assertEqual(transcribe.call_count, 2)
+            save(output / "1" / "song" / "raw.json", {})
+            decode(self.root, self.root / "corrupt", softer, item, reuse=output)
+            self.assertEqual(transcribe.call_count, 3)
+
+    def test_batch_resumes_recovery_and_recreates_missing_exports(self):
+        from lyrics.batch import predict
+
+        song = self.root / "song"
+        song.mkdir()
+        silence(song / "vocals.wav")
+        save(
+            self.root / "songs.json",
+            [{"id": "song", "language": "vi", "split": "test"}],
+        )
+        raw = {"language": "vi", "lines": []}
+        dest = song / "base"
+        with (
+            patch("lyrics.batch.transcribe", return_value=raw) as transcribe,
+            patch(
+                "lyrics.batch.recover",
+                side_effect=[RuntimeError("stop"), raw, raw, raw],
+            ) as recover,
+            patch("lyrics.batch.trim_silent_words", return_value=raw),
+            patch("lyrics.batch.repair", return_value=raw),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "stop"):
+                predict(self.root, "base")
+            predict(self.root, "base")
+            predict(self.root, "base")
+            self.assertEqual(recover.call_count, 2)
+            save(dest / "recovery.state.json", ["older"])
+            predict(self.root, "base")
+            (dest / "lyrics.srt").unlink()
+            predict(self.root, "base")
+            self.assertTrue((dest / "lyrics.srt").is_file())
+            self.assertEqual(recover.call_count, 4)
+            self.assertEqual(transcribe.call_count, 1)
+
+    def test_recovery_splits_only_sustained_silence(self):
+        import numpy as np
+
+        from lyrics.audio import retry_windows
+
+        strong = np.array([2, 3, 4, 14, 15])
+        loose = np.array([1, 2, 3, 4, 5, 13, 14, 15, 16])
+        cfg = dict(C, retry_break_seconds=3)
+        self.assertEqual(len(list(retry_windows(10, 19, strong, loose, C))), 1)
+        first, second = retry_windows(10, 19, strong, loose, cfg)
+        for a, b in zip(first, second):
+            self.assertLessEqual(10, a[0])
+            self.assertLessEqual(a[2], b[0])
+            self.assertLessEqual(b[2], 19)
+        self.assertEqual(len(list(retry_windows(10, 19, strong[:3], loose, cfg))), 1)
+        self.assertEqual(list(retry_windows(10, 19, strong, loose[:0], cfg)), [])
+
+    def test_recovery_choice_requires_fewer_validation_edits(self):
+        from lyrics.common import digest, trial_spec
+        from lyrics.trial import controls, freeze, selected_config, settings_for
+
+        old, spec = trial_spec(self.root, "large_v3")
+        trial, _ = trial_spec(self.root, "large_soft")
+        old.mkdir(parents=True)
+        manifest = self.root / "manifest.jsonl"
+        save(manifest, "")
+        baseline = {
+            "tuned": False,
+            "beam": 1,
+            "adapter_sha256": "",
+            "edits": 1,
+            "words": 2,
+            "songs": [{"id": "dev"}],
+        }
+        decision = {
+            "model": spec["model"],
+            "manifest_sha256": digest(manifest),
+            "options": [baseline],
+            "winner": baseline,
+            "controls": controls(settings_for(old, spec, False, 1)),
+        }
+        save(old / "choice.json", decision)
+        metrics = {"reference_words": 2, "delete": 1, "insert": 0, "replace": 0}
+        with (
+            patch(
+                "lyrics.retry_trial.validation_songs",
+                return_value=[{"id": "dev", "language": "vi"}],
+            ),
+            patch("lyrics.retry_trial.decode", return_value={"final": metrics}),
+            patch("lyrics.retry_trial.verify_lines", return_value=metrics),
+        ):
+            self.assertEqual(freeze(self.root, "large_soft"), decision)
+            self.assertFalse((trial / "choice.json").exists())
+            metrics["delete"] = 0
+            freeze(self.root, "large_soft")
+            cfg = selected_config(self.root, "large_soft")
+            self.assertEqual(
+                cfg["retry_relative_db"], C["trials"]["large_soft"]["retry_relative_db"]
+            )
+            self.assertEqual(cfg["beam"], 1)
+            self.assertEqual(read(old / "choice.json"), decision)
 
     def test_mapped_weights_match_reference(self):
         import base64
@@ -931,6 +1043,13 @@ class Pipeline(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "disjoint"):
             freeze(self.root, "large_v3")
         self.assertFalse((trial / "choice.json").exists())
+
+    def test_editor_bridge_matches_integration(self):
+        root = Path(__file__).resolve().parent
+        self.assertEqual(
+            (root / "integration/vocal_bridge.py").read_text(),
+            (root / "editor/haybros/vocal_bridge.py").read_text(),
+        )
 
     def test_editor_lists_only_valid_local_trials(self):
         import os

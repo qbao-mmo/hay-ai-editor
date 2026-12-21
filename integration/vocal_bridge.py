@@ -30,6 +30,7 @@ def available_trials():
     except (OSError, KeyError, TypeError, ValueError):
         return {}
     labels = {}
+    seen = set()
     for name, settings in cfg.get("trials", {}).items():
         key = "trial:" + name
         if not is_experiment(key):
@@ -51,7 +52,22 @@ def available_trials():
                 model += " + LoRA"
             elif winner["adapter_sha256"]:
                 continue
-            labels[key] = f"{model} · beam {winner['beam']} (thử nghiệm)"
+            if "controls" in info:
+                signature = (
+                    json.dumps(info["controls"], sort_keys=True),
+                    winner["adapter_sha256"],
+                )
+                if signature in seen:
+                    continue
+                seen.add(signature)
+            label = f"{model} · beam {winner['beam']} (thử nghiệm)"
+            if "retry_relative_db" in settings:
+                label = f"Giọng nhỏ · {model} · {settings['retry_relative_db']} dB"
+            if "retry_break_seconds" in settings:
+                label += f" · ngắt {settings['retry_break_seconds']:g} s"
+            if label in labels.values():
+                label += f" · {name}"
+            labels[key] = label
         except (OSError, KeyError, TypeError, ValueError):
             continue
     return labels

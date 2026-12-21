@@ -241,3 +241,36 @@ Lệnh benchmark nhận --trial để dùng cấu hình đã chốt, kể cả k
 Đã bổ sung điểm theo từng ngôn ngữ, số câu có mốc và kiểm tra giới hạn thời lượng. 41 kiểm thử đạt. Chưa có thêm bản thu mới đã duyệt để tính điểm độc lập.
 
 Lượt LoRA với tốc độ học 0,0001 dừng ở vòng 3. WER trung bình trên 19 đoạn xác thực lần lượt là 35,40%, 35,56% và 35,76% so với 35,20% ở bản gốc. Đang so sánh thêm trên hai bài xác thực nguyên vẹn.
+
+## Cập nhật lần 23 · Huấn luyện LoRA và nghe lại đoạn giọng nhỏ
+
+Đã hoàn thành thử nghiệm Large V3 với tốc độ học 0,0001. Dùng cùng 49 đoạn học, 19 đoạn xác thực và so sánh đầu ra trên hai bài xác thực nguyên vẹn. Bảng dưới ghi số phép sửa theo Word. Cả bốn cấu hình dùng cùng 900 đơn vị tham chiếu.
+
+| Cấu hình | Anh / 458 | Việt / 442 | Tổng | WER |
+|---|---:|---:|---:|---:|
+| Gốc, beam 1 | 95 | 111 | 206 | 22,89% |
+| LoRA, beam 1 | 95 | 111 | 206 | 22,89% |
+| Gốc, beam 3 | 127 | 128 | 255 | 28,33% |
+| LoRA, beam 3 | 127 | 130 | 257 | 28,56% |
+
+Giữ bản gốc beam 1 khi hòa. Chưa có bằng chứng tốc độ học mới giúp giảm WER. Thử thay ngưỡng nghe lại từ 8 lên 12 rồi 14 dB đều có 206 lỗi. Với 14 dB, bài Việt giảm 11 lỗi bỏ sót nhưng tăng 11 lỗi thay chữ. Có một đoạn 11 từ bị dồn vào 0,02 giây. Cả hai cấu hình không được chọn.
+
+Thử nghiệm large_pauses tách cửa sổ khi giọng nhỏ hơn mức sàn liên tục 3 giây và giới hạn vùng âm thanh phụ. Cụm có mốc bất thường biến mất, nhưng vẫn bỏ sót phần đầu bài Việt. Lỗi xác thực giảm còn 205 trên 900 (WER 22,78%) nhờ bớt một phép chèn ở bài Anh. Chốt cấu hình riêng trước khi chấm lại hai bài kiểm tra cũ.
+
+44 kiểm thử Python đạt. Đã kiểm tra việc tiếp tục sau gián đoạn, thay đổi phiên bản nghe lại, tạo lại phụ đề thiếu, loại bộ nhớ đệm khi đổi ngôn ngữ hoặc hỏng dữ liệu, tách khoảng lặng và chỉ lưu cấu hình thử nghiệm mới khi giảm lỗi xác thực.
+
+### Kết quả trên hai bài kiểm tra đã có
+
+| Bài | Thay | Chèn | Bỏ sót | Lỗi / tham chiếu | 1 − WER | CER |
+|---|---:|---:|---:|---:|---:|---:|
+| Anh | 25 | 10 | 37 | 72 / 363 | 80,17% | 13,48% |
+| Việt | 45 | 59 | 50 | 154 / 454 | 66,08% | 29,32% |
+| Tổng | 70 | 69 | 87 | 226 / 817 | **72,34%** | — |
+
+So với Large V3 lần 20, bài Việt giảm 8 lỗi bỏ sót và tăng 3 lỗi thay chữ. Bài Anh giữ nguyên. Tăng 0,61 điểm phần trăm gộp. Cải thiện đến từ xử lý khoảng trống sau khi nhận diện. Không thể quy phần tăng này cho LoRA. Trên bài Anh, lượt nghe lại sinh hai đoạn lặp dài. Bước lọc đã loại cả hai trước khi xuất. Đã đọc lại TXT, SRT và cả hai loại LRC gồm 34 câu Anh và 53 câu Việt.
+
+Đây là hai bài giữ riêng đã chấm nhiều lần. Chưa có mốc độc lập cho hai bài, chưa thể khẳng định khả năng tổng quát hóa trên bài mới. Chưa đạt 100%.
+
+### Kiểm tra trong ứng dụng
+
+Đã chọn **Giọng nhỏ · large-v3 · 14 dB · ngắt 3 s** trong Qt chạy ẩn. Lưu và mở lại dự án, xuất và đọc lại LRC và SRT trên hai trích đoạn xác thực, 5 câu Anh và 6 câu Việt. Thêm kiểm thử để hai bản mã kết nối giao diện không bị lệch phiên bản, tổng cộng 45 kiểm thử đạt. Không đổi mặc định ứng dụng. Báo cáo riêng trên máy đã có liên kết tới 51 đoạn lệch tiếng Việt và 40 đoạn lệch tiếng Anh, kiểm tra khoảng phát với cả giọng tách và bản phối.

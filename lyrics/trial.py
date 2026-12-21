@@ -14,13 +14,17 @@ from .sync import export, tokens
 
 
 def settings_for(trial, settings, tuned, beam):
-    return dict(
+    cfg = dict(
         config(str(trial / "best.pt") if tuned else ""),
         model=settings["model"],
         beam=beam,
         device=settings["device"],
         threads=settings["threads"],
+        retry_relative_db=settings.get("retry_relative_db", C["retry_relative_db"]),
     )
+    if "retry_break_seconds" in settings:
+        cfg["retry_break_seconds"] = settings["retry_break_seconds"]
+    return cfg
 
 
 def verify_lines(root, directory, song):
@@ -62,6 +66,10 @@ def choose(options):
 
 def freeze(root, name):
     trial, settings = trial_spec(root, name)
+    if "source" in settings:
+        from .retry_trial import compare_retry
+
+        return compare_retry(root, name)
     manifest = digest(root / "manifest.jsonl")
     info = read(trial / "validation.json")
     if (
@@ -158,7 +166,11 @@ def selected_config(root, name):
     trial, settings = trial_spec(root, name)
     decision = read(trial / "choice.json")
     winner = decision["winner"]
-    if decision["model"] != settings["model"] or winner != choose(decision["options"]):
+    if (
+        decision["model"] != settings["model"]
+        or winner != choose(decision["options"])
+        or decision.get("source") != settings.get("source")
+    ):
         raise ValueError("Choice and model disagree")
     cfg = settings_for(trial, settings, winner["tuned"], winner["beam"])
     if controls(cfg) != decision["controls"]:
@@ -202,10 +214,22 @@ def evaluate_holdout(root, name):
         ids.add(song["id"])
         pcm.add(fingerprint)
     out = trial / "held-out"
+    reuse = None
+    if "source" in choice:
+        source, _ = trial_spec(root, choice["source"])
+        if digest(source / "choice.json") != choice["source_sha256"]:
+            raise ValueError("Original trial selection changed")
+        reuse = source / "held-out"
     results = []
     for song in songs:
         print("scoring", song["language"], flush=True)
-        item = decode(root, out, dict(c, language=song["language"]), song)
+        item = decode(
+            root,
+            out,
+            dict(c, language=song["language"]),
+            song,
+            reuse=reuse,
+        )
         directory = out / str(c["beam"]) / song["id"]
         item["export"] = verify_lines(root, directory, song)
         results.append(item)
