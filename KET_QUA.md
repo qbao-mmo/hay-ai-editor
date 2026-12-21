@@ -1,6 +1,12 @@
 # HAY AI Editor · Kết quả nhận diện lời
 
-## Tổng kết đợt 5 bài Việt và 5 bài Anh
+## Cập nhật mới nhất · Tách nhận diện theo ngôn ngữ
+
+Hai bộ dùng chung trọng số Large V3 với cách xử lý khác nhau. **Nhạc Việt** ưu tiên giọng nhỏ và đối chiếu điệp khúc. **Nhạc tiếng Anh** thêm lượt nghe các đoạn chồng nhau. Chọn **Tự chọn · Việt / Anh** để máy tự xác định một ngôn ngữ cho cả bài. Xem [hướng dẫn chạy](README.md).
+
+Khi chỉ định ngôn ngữ, điểm 1 − WER trên hai bài giữ riêng đạt **72,83%** so với 72,34% trước đó. Bài Anh đạt 81,54%, giảm 5 lỗi. Bài Việt đạt 65,86%, tăng 1 lỗi. Chưa có bộ kiểm tra mới đã nghe duyệt. Chi tiết ở lần 28.
+
+## Tổng kết trước khi tách bộ nhận diện
 
 Đã dùng 4 bài để huấn luyện và 2 bài để xác thực. Hai bài giữ riêng đạt **72,34% theo 1 − WER** với Large V3 gốc, beam 1 và nghe lại có tách khoảng lặng. Bài Anh đạt 80,17%, bài Việt đạt 66,08%. Còn 226 phép sửa trên 817 đơn vị. Hai cặp khác được cách ly vì lời và bản thu có dấu hiệu khác phiên bản. Chưa đạt 100% và chưa có bộ kiểm tra mới đã nghe duyệt.
 
@@ -310,3 +316,33 @@ Hai bài xác thực có 458 đơn vị tiếng Anh và 442 đơn vị tiếng V
 Đã tải và đối chiếu SHA-256 Whisper medium.en. Kho [PhoWhisper-medium của VinAI](https://huggingface.co/vinai/PhoWhisper-medium) yêu cầu quyền truy cập, chưa tải hoặc đo mô hình này. Đang thử huấn luyện LoRA riêng cho tiếng Việt trên Large V3. Tập học gồm 38 đoạn Việt và 11 đoạn Anh. Tập xác thực gồm 8 đoạn Việt và 11 đoạn Anh, mỗi ngôn ngữ một bài nguyên vẹn.
 
 Đã sửa trường hợp Word và lời tìm qua mạng mâu thuẫn, kiểm tra offset LRC và phát hiện thay đổi tệp sau khi lập danh sách kiểm tra. Whisper medium.en sinh một từ có thời lượng bằng 0 trên bài xác thực. Bộ xuất giữ mốc từ và nhóm cùng câu liền kề để tránh mất chữ. 74 kiểm thử đạt. Chưa chấm lại bài giữ riêng bằng hai bộ mới.
+
+## Cập nhật lần 28 · Hai bộ nhận diện theo ngôn ngữ
+
+Đã huấn luyện LoRA riêng từng ngôn ngữ, tốc độ học 0,00005. Tiếng Việt dùng Large V3 với 38 đoạn học từ 3 bài và 8 đoạn xác thực từ 1 bài. Tiếng Anh dùng medium.en với 11 đoạn học từ 1 bài và 11 đoạn xác thực từ 1 bài. Cả hai dừng sau 3 vòng. Mỗi ứng viên được so sánh trên toàn bài xác thực cùng ngôn ngữ. Bước đối chiếu điệp khúc chỉ dùng âm thanh và các từ nhận diện được trong cùng bản thu.
+
+| Ứng viên | Lỗi Việt trước / sau đối chiếu | Lỗi Anh trước / sau đối chiếu |
+|---|---:|---:|
+| Large V3, nghe lại giọng nhỏ | 111 / **101** | 94 / 89 |
+| Large V3, thêm nghe chồng đoạn | 109 / 102 | 86 / **83** |
+| Large V3 + LoRA Việt | 111 / 101 | — |
+| medium.en gốc | — | 124 / 122 |
+| medium.en + LoRA Anh | — | 124 / 122 |
+
+Khi hòa, ưu tiên bản không cần trọng số LoRA. Cấu hình Việt đạt 341/442 và Anh đạt 375/458 theo số đơn vị tham chiếu trừ số phép sửa. Gộp 184 lỗi trên 900 đơn vị, tương ứng 79,56% theo 1 − WER trên tập xác thực. Việc thêm lượt nghe chồng đoạn cho tiếng Việt chậm hơn và nhiều hơn một lỗi. Đã chốt hai cấu hình trước khi mở lại bài kiểm tra. Mỗi ngôn ngữ chỉ có một bài xác thực nên chưa thể kết luận mô hình nào tốt nhất trên mọi thể loại.
+
+78 kiểm thử Python đạt. Qt chạy ẩn xác nhận ba mục Việt, Anh, Tự chọn hiện đúng trong giao diện và đặt đúng ô ngôn ngữ. Các bộ nhận diện này dùng cùng trọng số nền và hai quy trình xử lý khác nhau. Cấu hình mặc định và lựa chọn đã lưu của người dùng vẫn được giữ.
+
+### Điểm trên hai bài giữ riêng sau khi chốt
+
+| Bộ nhận diện | Số câu xuất | Thay | Chèn | Bỏ sót | Tổng lỗi | 1 − WER | CER |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Nhạc Việt | 53 | 45 | 60 | 50 | 155 / 454 | 65,86% | 29,18% |
+| Nhạc tiếng Anh | 36 | 24 | 12 | 31 | 67 / 363 | 81,54% | 13,40% |
+| Gộp | 89 | 69 | 72 | 81 | 222 / 817 | **72,83%** | — |
+
+So với bộ dùng chung lần 23, bài tiếng Anh giảm 5 lỗi. Bài Việt tăng 1 lỗi chèn. Điểm gộp tăng 0,49 điểm phần trăm. Giữ nguyên cấu hình đã chốt trên tập xác thực, chưa có bằng chứng bộ mới cải thiện tiếng Việt trên bài chưa nghe. Bản giọng nhỏ trước đây vẫn có trong danh sách nếu máy có cấu hình large_pauses.
+
+Đây là các bài kiểm tra đã chấm nhiều lần. Khi đo, ngôn ngữ được chỉ định từ đầu. Điểm gộp không đo khả năng tự phát hiện ngôn ngữ. Chưa có LRC đã nghe duyệt cho hai bài để chấm thời gian. Đã đọc lại các tệp xuất và tạo gói nghe HAY-Viet-Anh.zip trên máy, gồm 41 đoạn lệch tiếng Anh và 51 đoạn lệch tiếng Việt. Các tệp riêng không được đưa lên Git.
+
+Đã chạy trọn quy trình Qt ẩn bốn lần, chọn thủ công từng ngôn ngữ rồi chọn tự động trên hai trích đoạn xác thực. Tự chọn nhận đúng hai ngôn ngữ. TXT, SRT và hai định dạng LRC trùng từng byte với chế độ chọn tay cho từng đoạn. Các dự án lưu và mở lại được. Kết quả 2/2 đoạn ngắn chưa thể dùng làm tỷ lệ phát hiện ngôn ngữ trên toàn bộ nhạc mới.

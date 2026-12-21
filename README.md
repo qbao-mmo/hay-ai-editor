@@ -2,6 +2,38 @@
 
 [Báo cáo tiến độ](KET_QUA.md) · [Dữ liệu cần bổ sung](CAN_CUNG_CAP.md)
 
+## Chọn bộ nhận diện theo nhạc Việt hoặc tiếng Anh
+
+Mở **HAY Editor Vocals.command** → **Nguồn & AI Lyrics**. Để trống ô lời chuẩn. Chọn một mục trong danh sách mô hình rồi bấm **Tạo lyrics từ audio**. Mỗi mục tự đặt ngôn ngữ tương ứng. Chọn lại mô hình thông thường để mở khóa ô ngôn ngữ.
+
+| Tùy chọn | Xử lý |
+|---|---|
+| **Nhạc Việt · Giọng nhỏ và điệp khúc** | Large V3, nghe lại khoảng giọng nhỏ, tách khi lặng 3 giây, đối chiếu điệp khúc trong bài. |
+| **Nhạc tiếng Anh · Nghe chồng đoạn** | Large V3, thêm lượt nghe cửa sổ 28 giây, bước 14 giây, kết hợp những từ được nhiều đoạn xác nhận rồi đối chiếu điệp khúc. Tốn thêm thời gian. |
+| **Tự chọn · Việt / Anh** | Nghe các đoạn giọng mạnh, chọn một trong hai bộ cho toàn bài. Với bài song ngữ, ưu tiên chọn tay ngôn ngữ chính. |
+
+Cả hai bộ đều chạy từ trọng số Large V3 gốc. Mỗi bộ có cấu hình riêng trong [engines] và trỏ tới mục tương ứng trong [trials] của config.toml. Các lệnh nhận diện này không cần tệp nhạc huấn luyện hoặc choice.json. Lần chạy đầu cần có trọng số Whisper và Demucs trên máy hoặc kết nối để tải. Thiết lập GPU hiện tại dành cho Apple Silicon.
+
+```sh
+python -m lyrics infer "nhac-viet.wav" --engine vi
+python -m lyrics infer "english.mp3" --engine en
+python -m lyrics infer "bai-moi.mp4" --engine auto
+```
+
+Kết quả ở runs/batch10/engines/vi, en hoặc auto, trong inference/MA_BAN_THU/blind. Với --engine auto, có thể dùng --language vi hoặc --language en nếu đã biết ngôn ngữ. Hai bộ cố định từ chối ngôn ngữ mâu thuẫn trên dòng lệnh.
+
+### Đo lại trên dữ liệu đã chuẩn bị
+
+Sau khi có large_pauses và large_overlap, chạy ba bước base, train và lora của lyrics.specialist cho en, cùng hai bước train và lora cho vi. Lệnh freeze bên dưới so sánh các ứng viên trên từng bài xác thực, cả trước và sau khi đối chiếu điệp khúc. Chỉ ghi nhận khi cấu hình triển khai khớp kết quả tốt nhất. Lệnh evaluate sử dụng hai bài đã giữ riêng, với ngôn ngữ được cung cấp. Dùng benchmark với bộ mới đã nghe duyệt để có đánh giá độc lập.
+
+```sh
+python -m lyrics.trial freeze bilingual
+python -m lyrics.trial evaluate bilingual
+python -m lyrics.differences bilingual
+python -m lyrics.listen runs/HAY-Viet-Anh.zip --trial bilingual
+python -m lyrics.benchmark "NHAC BO SUNG/Kiem tra/test.jsonl" --trial bilingual
+```
+
 ## Cài từ Git
 
 Mã CLI chạy độc lập. Cần Python 3.12, FFmpeg và FFprobe.

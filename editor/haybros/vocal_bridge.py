@@ -10,11 +10,33 @@ import tomllib
 from pathlib import Path
 
 PILOT_ID = "medium-lora"
+ENGINE_LABELS = {
+    "engine:vi": "Nhạc Việt · Giọng nhỏ và điệp khúc",
+    "engine:en": "Nhạc tiếng Anh · Nghe chồng đoạn",
+    "engine:auto": "Tự chọn · Việt / Anh",
+}
+
+
+def available_engines():
+    if not os.environ.get("HAY_VOCALS"):
+        return {}
+    root = Path(os.environ["HAY_VOCALS"])
+    try:
+        config = tomllib.loads((root / "config.toml").read_text())
+        if (root / ".venv/bin/python").is_file() and all(
+            config["engines"][lang] in config["trials"] for lang in ("vi", "en")
+        ):
+            return ENGINE_LABELS.copy()
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return {}
 
 
 def is_experiment(model):
     return isinstance(model, str) and (
-        model == PILOT_ID or re.fullmatch(r"trial:[A-Za-z0-9_-]+", model) is not None
+        model == PILOT_ID
+        or model in ENGINE_LABELS
+        or re.fullmatch(r"trial:[A-Za-z0-9_-]+", model) is not None
     )
 
 
@@ -33,7 +55,7 @@ def available_trials():
     seen = set()
     for name, settings in cfg.get("trials", {}).items():
         key = "trial:" + name
-        if not is_experiment(key):
+        if not is_experiment(key) or settings.get("routed"):
             continue
         trial = trials / name
         try:
@@ -76,6 +98,8 @@ def available_trials():
 
 
 def pilot_ready(model=PILOT_ID):
+    if model in ENGINE_LABELS:
+        return model in available_engines()
     if model != PILOT_ID:
         return model in available_trials()
     if not os.environ.get("HAY_VOCALS"):
@@ -108,7 +132,11 @@ def run(audio, base, model, language, formats, progress):
                 "Thiếu cấu hình thử nghiệm hoặc trọng số đã xác minh. Hãy chọn medium."
             )
         batch = Path(config["batch"]["output"]).expanduser()
-        if model == PILOT_ID:
+        if model in ENGINE_LABELS:
+            language = model.split(":", 1)[1]
+            output = batch / "engines" / language / "inference"
+            options = ["--engine", language]
+        elif model == PILOT_ID:
             output = batch / "backbone" / "inference"
             options = ["--pilot-backbone"]
         else:

@@ -89,6 +89,8 @@ def reusable_first_pass(source, identity):
             "adapter",
             "output",
             "overlap",
+            "chorus",
+            "engine",
         ):
             cfg.pop(key, None)
         return cfg
@@ -129,6 +131,10 @@ def decode(root, out, c, song, *, reuse=None):
 
         final["lines"] = refine(wav, dest, final["lines"], c)
     rows = reflow(final["lines"], c)
+    if "chorus" in c:
+        from .chorus import repair
+
+        rows = repair(wav, rows, c["chorus"])
     save(dest / "lines.json", rows)
     if digest(d / "reference.txt") != song["reference_sha256"]:
         raise ValueError("Changed validation reference")

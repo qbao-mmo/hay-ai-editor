@@ -67,6 +67,10 @@ def choose(options):
 
 def freeze(root, name):
     trial, settings = trial_spec(root, name)
+    if settings.get("routed"):
+        from .engine_eval import freeze_routes
+
+        return freeze_routes(root, name)
     if "source" in settings:
         from .retry_trial import compare_retry
 
@@ -166,6 +170,10 @@ def freeze(root, name):
 def selected_config(root, name):
     trial, settings = trial_spec(root, name)
     decision = read(trial / "choice.json")
+    if settings.get("routed"):
+        from .engine_eval import check_routes
+
+        return dict(check_routes(decision), output=str(trial / "inference"))
     winner = decision["winner"]
     if (
         decision["model"] != settings["model"]
@@ -224,10 +232,23 @@ def evaluate_holdout(root, name):
     results = []
     for song in songs:
         print("scoring", song["language"], flush=True)
+        cfg = dict(c, language=song["language"])
+        if "profiles" in choice:
+            from .engines import route
+
+            cfg = route(c, song["language"])
+            source, _ = trial_spec(root, choice["profiles"][song["language"]])
+            reuse = source / "held-out"
+            if not reuse.is_dir():
+                # Only the raw decode may be shared. decode verifies its identity.
+                reuse = (
+                    trial_spec(root, C["specialists"][song["language"]]["source"])[0]
+                    / "held-out"
+                )
         item = decode(
             root,
             out,
-            dict(c, language=song["language"]),
+            cfg,
             song,
             reuse=reuse,
         )

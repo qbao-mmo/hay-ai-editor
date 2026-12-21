@@ -161,3 +161,23 @@ model = "medium.en"
 lr = 0.00005
 epochs = 4
 source = "large_pauses"
+
+[engines]
+vi = "large_pauses"
+en = "large_overlap"
+
+[engines.chorus]
+max_confidence = 0.85
+min_gain = 0.05
+min_similarity = 0.30
+context_seconds = 1.5
+separation_seconds = 8.0
+anchor_tolerance = 0.45
+min_anchors = 3
+protected_confidence = 0.95
+min_overlap = 0.5
+
+[trials.bilingual]
+model = "large-v3"
+routed = true
+candidates = ["large_pauses", "large_overlap"]

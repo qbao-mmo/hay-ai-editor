@@ -146,6 +146,8 @@ def detect_song_language(path, hint, c):
             whisper.pad_or_trim(x[i : i + width]), n_mels=model.dims.n_mels
         )
         _, probs = model.detect_language(mel.to(model.device))
+        if c.get("engine") == "auto":
+            probs = {lang: probs.get(lang, 0.0) for lang in ("en", "vi")}
         starts.append(i)
         samples.append(probs)
         if len(samples) >= c["language_windows"]:

@@ -24,6 +24,19 @@ def check(audio, language, model):
     # Avoid changing the model preference in the user's QSettings.
     picker.blockSignals(True)
     picker.setCurrentIndex(picker.findData(model))
+    if model.startswith("engine:"):
+        # Exercise the actual selector signal without modifying saved settings.
+        from unittest.mock import patch
+
+        with patch.object(window.studio.settings, "setValue"):
+            picker.blockSignals(False)
+            picker.currentIndexChanged.emit(picker.currentIndex())
+            assert not window.studio.asr_language.isEnabled()
+            expected = model.split(":")[1]
+            assert window.studio.asr_language.currentData() == (
+                None if expected == "auto" else expected
+            )
+            picker.blockSignals(True)
     print("Selected", picker.currentText(), flush=True)
     with tempfile.TemporaryDirectory() as tmp:
         output = Path(tmp)

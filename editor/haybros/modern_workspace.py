@@ -296,13 +296,24 @@ class ModernAutoVideoMixin(LyricsGroupMixin,OverlayMixin,FootageMixin,DeliveryTo
         sl.addWidget(label('NGÔN NGỮ LỜI HÁT','overline'));sl.addWidget(self.asr_language)
         self.asr_model=QComboBox()
         for key in ('small','medium','large-v3'):self.asr_model.addItem(key,key)
-        from .vocal_bridge import PILOT_ID, available_trials, pilot_ready
+        from .vocal_bridge import PILOT_ID, available_engines, available_trials, pilot_ready
+        engines = available_engines()
+        for key, title in engines.items():
+            self.asr_model.addItem(title, key)
         if pilot_ready():
             self.asr_model.addItem('Medium + LoRA (thử nghiệm)', PILOT_ID)
         for key, title in available_trials().items():
             self.asr_model.addItem(title, key)
         saved = self.asr_model.findData(self.settings.value('ASR/model','medium'))
         self.asr_model.setCurrentIndex(saved if saved >= 0 else self.asr_model.findData('medium'))
+        def update_engine_language():
+            key = self.asr_model.currentData()
+            self.asr_language.setEnabled(key not in engines)
+            if key in engines:
+                lang = key.split(':', 1)[1]
+                self.asr_language.setCurrentIndex(self.asr_language.findData(None if lang == 'auto' else lang))
+        self.asr_model.currentIndexChanged.connect(update_engine_language)
+        update_engine_language()
         sl.addWidget(self.asr_model)
         sl.addWidget(self.ai_create_btn)
         self.asr_filter_promos=QCheckBox('Lọc câu quảng cáo ASR');self.asr_filter_promos.setChecked(True)

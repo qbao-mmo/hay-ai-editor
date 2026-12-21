@@ -110,6 +110,7 @@ def process(p, mode="run", online=False, c=C, *, refs=None):
                 digest(vocals),
                 hint,
                 *load_mode,
+                *([c["engine"]] if "engine" in c else []),
                 params(
                     "model",
                     "language_windows",
@@ -122,7 +123,14 @@ def process(p, mode="run", online=False, c=C, *, refs=None):
             lambda: detect_song_language(vocals, hint, c),
         )
         language = evidence["language"]
-    c = dict(c, language=language)
+    if "engine" in c:
+        from .engines import route
+
+        c = route(c, language)
+        print("engine", language, c["model"], flush=True)
+        load_mode = ["mapped"] if mapped_enabled(c["model"], c["device"]) else []
+    else:
+        c = dict(c, language=language)
     raw = stage(
         "first_pass",
         [
@@ -171,6 +179,10 @@ def process(p, mode="run", online=False, c=C, *, refs=None):
             final["lines"] = refine(
                 vocals, root, final["lines"], dict(c, language=final["language"])
             )
+        if "chorus" in c:
+            from .chorus import repair
+
+            final["lines"] = repair(vocals, reflow(final["lines"], c), c["chorus"])
         return final
 
     extra = []
@@ -178,6 +190,10 @@ def process(p, mode="run", online=False, c=C, *, refs=None):
         from .overlap import VERSION
 
         extra = [VERSION, c["overlap"], digest(root / "mix.wav")]
+    if "chorus" in c:
+        extra.extend(
+            ["chorus-v1", c["chorus"], params("line_gap", "line_seconds", "line_words")]
+        )
     timed = stage(
         "timed",
         [
@@ -195,7 +211,9 @@ def process(p, mode="run", online=False, c=C, *, refs=None):
         ],
         finish,
     )
-    export(root / "blind", reflow(timed["lines"], c))
+    export(
+        root / "blind", timed["lines"] if "chorus" in c else reflow(timed["lines"], c)
+    )
     if mode == "infer":
         return root
     if not pair["lines"]:
@@ -244,9 +262,20 @@ def main():
     trials.add_argument("--pilot", action="store_true")
     trials.add_argument("--pilot-backbone", action="store_true")
     trials.add_argument("--trial", choices=sorted(C.get("trials", {})))
+    trials.add_argument("--engine", choices=["vi", "en", "auto"])
     parser.add_argument("--online", action="store_true")
     args = parser.parse_args()
-    if args.trial:
+    run_config = C
+    if args.engine:
+        from .engines import engine_config
+
+        if args.mode != "infer" or args.model:
+            parser.error("Use --engine with infer and no --model")
+        try:
+            run_config = engine_config(args.engine, args.language)
+        except ValueError as exc:
+            parser.error(str(exc))
+    elif args.trial:
         from .trial import selected_config
 
         if args.mode != "infer" or args.model:
@@ -255,7 +284,7 @@ def main():
             trial_defaults = selected_config(Path(C["batch"]["output"]), args.trial)
         except (FileNotFoundError, ValueError) as exc:
             parser.error(str(exc))
-        C.update(trial_defaults)
+        run_config = dict(C, **trial_defaults)
     elif args.pilot or args.pilot_backbone:
         if args.mode != "infer" or args.model:
             parser.error("Pilot adapters require infer without --model")
@@ -278,7 +307,7 @@ def main():
             separator_device=C["device"],
             output=str(trial / "inference"),
         )
-    root = Path(C["output"]).expanduser()
+    root = Path(run_config["output"]).expanduser()
     root.mkdir(exist_ok=True, parents=True)
     if args.mode == "approve":
         from .dataset import approve
@@ -289,8 +318,8 @@ def main():
         return
     if args.model:
         C["model"] = args.model
-    if args.language:
-        C["language"] = args.language
+    if args.language and not args.engine:
+        run_config["language"] = args.language
     if args.mode == "dataset":
         from .dataset import build
 
@@ -323,7 +352,7 @@ def main():
                         ]
                         if seen.get(p) == fingerprint:
                             continue
-                    out = process(p, args.mode, args.online, refs=refs)
+                    out = process(p, args.mode, args.online, c=run_config, refs=refs)
                     if args.mode == "watch" and (out / "pair.state.json").exists():
                         seen[p] = fingerprint
                     status = str(out)
