@@ -366,3 +366,7 @@ Bổ sung kiểm tra liên kết giữa bản thu, giọng tách, ngôn ngữ v�
 Bộ tiếng Anh sử dụng cùng lượt nhận diện ban đầu rồi chạy thêm 16 cửa sổ chồng nhau và đối chiếu điệp khúc. Đọc lại bốn tệp xuất và chấm theo cùng LRC cục bộ. Lỗi giảm từ 29 xuống 18 trên 456 đơn vị. Điểm lời tăng từ 93,64% lên **96,05%**, CER còn 4,15%.
 
 Mốc đầu câu trong ±0,5 giây tăng từ 42/48 lên **45/48 (93,75%)**. Ghép được 47 mốc, một mốc thiếu tính là trượt. Trung vị sai số tuyệt đối là 0,08 giây và P90 là 0,36 giây trên mốc đã ghép. Đây là một bài phát triển có LRC chưa được người nghe duyệt. Điểm hai bài giữ riêng vẫn là 72,83%. Gói nghe ba bài đã được tạo lại và kiểm tra trên máy.
+
+## Cập nhật lần 31 · Chấm lại ngoại tuyến
+
+Chạy `python -m lyrics.rescore runs/Nghe-Hai-engine/02 "loi-da-duyet.lrc"` để chấm thư mục nghe đã giải nén mà không chạy lại mô hình. Cần LRC riêng đã nghe duyệt. Đã tái hiện 45/48 mốc trên 7 Years và xác minh lệnh từ chối dùng chính LRC đã xuất làm đáp án. Kiểm tra trùng tệp không bảo đảm nguồn lời độc lập. Chưa có LRC mới cho hai bài giữ riêng.
