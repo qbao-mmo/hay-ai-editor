@@ -34,6 +34,7 @@ def inference_settings(c):
             "reference",
             "output_filter",
             "recheck",
+            "review",
             "validation_decode",
         )
     }

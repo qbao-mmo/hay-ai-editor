@@ -111,3 +111,12 @@ beams = [1]
 
 [metal]
 mapped_models = ["large-v3", "large-v3-turbo"]
+
+[review]
+context_seconds = 2.5
+
+[trials.large_search]
+model = "large-v3"
+lr = 0.0001
+epochs = 4
+beams = [1, 3]

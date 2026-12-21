@@ -1,3 +1,6 @@
+from math import ceil
+from statistics import median
+
 from rapidfuzz.distance import Levenshtein
 
 from .common import save
@@ -23,9 +26,10 @@ def evaluate(ref, hyp, tolerance):
     starts = {}
     pos = 0
     for row in ref:
-        if row["start"] is not None:
+        length = len(tokens([row]))
+        if length and row["start"] is not None:
             starts[pos] = row["start"]
-        pos += len(tokens([row]))
+        pos += length
     words = [
         (w["start"], t)
         for r in hyp
@@ -33,17 +37,26 @@ def evaluate(ref, hyp, tolerance):
         for t in norm(w["word"]).split()
     ]
     if starts:
-        errors = []
+        offsets = []
         for tag, i, end, j, _ in Levenshtein.opcodes(a, [w[1] for w in words]):
             if tag == "equal":
-                errors.extend(
-                    abs(starts[k] - words[j + k - i][0])
+                offsets.extend(
+                    words[j + k - i][0] - starts[k]
                     for k in range(i, end)
                     if k in starts
                 )
+        errors = sorted(map(abs, offsets))
+        hits = sum(e <= tolerance for e in errors)
         result.update(
-            line_hits=sum(e <= tolerance for e in errors) / len(starts),
+            line_hits=hits / len(starts),
+            hits=hits,
             matched=len(errors),
+            unmatched=len(starts) - len(errors),
+            median_absolute_seconds=median(errors) if errors else None,
+            p90_absolute_seconds=errors[ceil(0.9 * len(errors)) - 1]
+            if errors
+            else None,
+            median_offset_seconds=median(offsets) if errors else None,
             reference_lines=len(starts),
             tolerance=tolerance,
         )

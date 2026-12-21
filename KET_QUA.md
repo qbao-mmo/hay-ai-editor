@@ -218,3 +218,18 @@ LoRA dừng sau 3 vòng. WER trung bình trên 19 đoạn validation giữ ở 3
 Đã đọc lại bốn tệp xuất cho từng bài, kiểm tra 34 câu Anh và 52 câu Việt. Thử từ giao diện Qt chạy ẩn với hai trích đoạn validation, lưu và mở lại dự án, xuất và đọc lại cả LRC và SRT với 5 câu Anh và 6 câu Việt. Chưa thay mặc định của ứng dụng.
 
 Đã nhập riêng lẻ 10 cặp WAV và Word qua lệnh pair. Nội dung đọc trùng 10/10 bản tham chiếu đã lưu. Chạy lại không xử lý lại các cặp còn nguyên dữ liệu. Hai cặp sai phiên bản ban đầu vẫn cách ly. 38 kiểm thử đạt, pip check không báo thiếu hoặc xung đột thư viện.
+
+## Cập nhật lần 21 · Nghe lỗi và đo thời gian riêng
+
+Đã tạo trang nghe ngoại tuyến cho 40 đoạn lệch tiếng Anh và 49 đoạn lệch tiếng Việt của Large V3. Tổng số phép sửa khớp với kết quả chấm, lần lượt 72 và 159. Đã kiểm tra các khoảng phát nằm trong thời lượng của cả bản phối và giọng tách, kiểm tra cú pháp JavaScript và chạy 40 kiểm thử Python thành công. Cần người nghe xác định các đoạn lặp có thực sự được hát hay không.
+
+Đọc lại TXT, hai loại LRC và SRT đã xuất khi nhận diện 7 Years từ âm thanh. Dùng cùng tệp LRC trên máy để so sánh. Bài này thuộc tập phát triển và các mốc tham chiếu chưa được người nghe duyệt.
+
+| Mô hình | Số lỗi / 456 | 1 − WER | CER | Mốc trong ±0,5 giây | Trung vị sai số tuyệt đối | P90 sai số tuyệt đối |
+|---|---:|---:|---:|---:|---:|---:|
+| Medium sau chỉnh khoảng lặng | 34 | 92,54% | 7,22% | 31/48 | 0,40 giây | 0,80 giây |
+| Large V3, beam 1 | 29 | 93,64% | 6,44% | 42/48 | 0,09 giây | 0,36 giây |
+
+Cả hai ghép được 44 mốc từ đầu câu. Bốn mốc còn thiếu tính là trượt trong tỷ lệ đạt, không tham gia tính trung vị và P90. Hai bài kiểm tra từ Word vẫn chưa có mốc do người nghe xác nhận. Điểm lời gộp trên hai bài đó giữ ở 71,73%.
+
+Đã khởi chạy một lượt LoRA khác với tốc độ học 0,0001, dự kiến so sánh beam 1 và 3 trên hai bài xác thực nguyên vẹn.

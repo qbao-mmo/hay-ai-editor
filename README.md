@@ -202,3 +202,11 @@ Các lệnh pair, run, align, watch và holdout nhận thêm .docx, .lrs.docx, .
 Mở lại **HAY Editor Vocals.command**, chọn **Nguồn & AI Lyrics** rồi chọn **large-v3 · beam 1 (thử nghiệm)**. Tùy chọn này dùng bản đã chốt trong trials/large_v3/choice.json. Để trống ô lời chuẩn. Máy có thể cần tải trọng số khi chưa có bộ nhớ đệm. Dự án lưu mã cấu hình thử nghiệm. Khi chuyển máy, cần cả choice.json và đúng trọng số nếu dùng LoRA. Trọng số và các tệp riêng không được đưa vào Git.
 
 Có thể kiểm tra lựa chọn này ở Qt ẩn bằng lệnh `HAY_VOCALS="$PWD" PYTHONPATH="$PWD/editor" .venv/bin/python integration/check_lora.py "trich-doan.wav" --language vi --model trial:large_v3`.
+
+## Nghe lại những đoạn lệch sau khi chấm
+
+Sau khi chạy `python -m lyrics.trial evaluate large_v3`, chạy `python -m lyrics.differences large_v3`. Mở review-large_v3.html trong thư mục từng bản ghi. Chọn bản phối hoặc giọng đã tách rồi nhấn khoảng thời gian cần nghe. Các đoạn có nhiều phép sửa nhất đứng trước. Khi máy bỏ sót lời, trang phát khoảng trống giữa các từ lân cận. Có thể điều chỉnh phần âm thanh nghe thêm ở [review] trong config.toml. Trang này chỉ dùng để tìm lỗi sau khi chấm. Dùng review-document.html khi cần người nghe tạo mốc độc lập.
+
+Nếu lời tham chiếu có mốc đầu câu, evaluate trả về hits và line_hits cho số lượng và tỷ lệ câu khớp trong dung sai. Các câu mất từ đầu vẫn nằm trong mẫu số. Trên các mốc đã ghép, median_absolute_seconds và p90_absolute_seconds đo sai số tuyệt đối trung vị và phân vị 90 theo hạng gần nhất. median_offset_seconds dương nghĩa là máy thường đặt mốc muộn hơn tham chiếu. Khi không ghép được mốc nào, ba chỉ số này để trống.
+
+Thử nghiệm large_search dùng cùng mô hình Large V3, tăng tốc độ học LoRA từ 0,00002 lên 0,0001 và so sánh beam 1 với 3. Thay large_v3 bằng large_search trong ba lệnh huấn luyện và xác thực ở trên, sau đó chạy lệnh freeze. Mỗi lựa chọn đã chốt được lưu riêng.

@@ -55,6 +55,57 @@ class Pipeline(unittest.TestCase):
         export(self.root, hyp)
         self.assertIn("00:00:01,200", (self.root / "lyrics.srt").read_text())
 
+    def test_timing_errors_use_matched_words_only(self):
+        ref = parse("[00:01]một\n[00:02]hai\n[00:04]ba")
+        hyp = [
+            {
+                "text": "một ba",
+                "words": [{"word": "một", "start": 0.5}, {"word": "ba", "start": 5}],
+            }
+        ]
+        result = evaluate(ref, hyp, 0.5)
+        self.assertEqual(result["hits"], 1)
+        self.assertEqual(result["line_hits"], 1 / 3)
+        self.assertEqual(result["unmatched"], 1)
+        self.assertEqual(result["median_absolute_seconds"], 0.75)
+        self.assertEqual(result["p90_absolute_seconds"], 1)
+        self.assertEqual(result["median_offset_seconds"], 0.25)
+        missing = evaluate(ref, [], 0.5)
+        self.assertEqual(missing["unmatched"], 3)
+        self.assertIsNone(missing["median_absolute_seconds"])
+        self.assertIsNone(missing["p90_absolute_seconds"])
+
+    def test_review_gaps_and_escape(self):
+        from lyrics.differences import differences, render
+
+        ref = parse("xin chào bạn ơi")
+        hyp = [
+            {
+                "text": "xin ơi",
+                "words": [
+                    {"word": "xin", "start": 0, "end": 1},
+                    {"word": "ơi", "start": 4, "end": 5},
+                ],
+            }
+        ]
+        items = differences(ref, hyp, 5, 0.5)
+        self.assertEqual(len(items), 1)
+        gap = items[0]
+        self.assertEqual((gap["start"], gap["end"]), (0.5, 4.5))
+        self.assertEqual(
+            (gap["operation"], gap["edits"], gap["reference"]),
+            ("delete", 2, "chào bạn"),
+        )
+        page = render("</script>", [dict(gap, prediction="<img onerror=alert(1)>")])
+        self.assertIn("&lt;/script&gt;", page)
+        self.assertNotIn("<img", page)
+        self.assertIn("<details>", page)
+        self.assertEqual(differences(ref, [], 5, 2)[0]["end"], 5)
+        more = differences(parse("xin"), hyp, 5, 2)[0]
+        self.assertEqual((more["operation"], more["prediction"]), ("insert", "ơi"))
+        with self.assertRaises(ValueError):
+            differences(ref, [dict(hyp[0], text="khác")], 5, 1)
+
     def test_resume(self):
         p = self.root / "a.wav"
         silence(p)
