@@ -160,3 +160,15 @@ Kiểm tra tiếp trên cả bốn đầu ra tiếng Anh cho thấy chênh lệc
 Đã kiểm tra từng đoạn của bốn đầu ra tiếng Anh. Cả bốn chênh lệch đều nằm ở đoạn nhận diện lại trong khoảng trống. Small có câu 2 đơn vị nhưng chỉ 1 đơn vị có mốc ở giây 38,46. Medium có 6 đơn vị nhưng chỉ 4 có mốc ở giây 90,74. Trong lyrics/audio.py, recover giới hạn danh sách từ theo cuối cửa sổ nhưng giữ nguyên văn bản toàn câu. Cần đồng bộ nội dung với các từ được giữ, lưu lại câu gốc để đối chiếu và thử lại. Điểm nhận diện 70,38% và điểm TXT 70,50% vẫn là số liệu trước khi sửa. Chưa có LRC chuẩn mới.
 
 Đã sửa recover để văn bản nhận diện lại chỉ gồm các từ trong cửa sổ và lưu câu ban đầu ở decoder_text. Lệnh infer tính lại bước này khi gặp bộ nhớ đệm cũ. 29 kiểm thử đạt, gồm ca có từ nằm ngoài mốc kết thúc. Chưa đo lại toàn bài sau sửa. Các tệp kết quả thí nghiệm cũ vẫn được bảo toàn.
+
+## Cập nhật lần 17 · Kiểm chứng sau sửa
+
+Đã kiểm tra mã SHA-256 của checkpoint Medium + LoRA, giọng tách và lời tham chiếu. Dùng lại raw.json của cả hai bài kiểm tra nguyên vẹn, chạy lại từ bước nhận diện khoảng trống qua hiệu chỉnh thời gian, lọc lặp, chia câu và xuất tệp vào backbone/recovery-audit. Đã đối chiếu từng đơn vị sau chuẩn hóa giữa timed.json và TXT, cả hai bài đều trùng.
+
+| Bản ghi | Phép sửa | WER | Điểm 1 − WER |
+|---|---:|---:|---:|
+| Anh | 68/363 | 18,73% | 81,27% |
+| Việt | 173/454 | 38,11% | 61,89% |
+| Gộp | 241/817 | 29,50% | 70,50% |
+
+Điểm TXT không đổi so với lần 15. Đã khắc phục sự khác biệt giữa lời dùng để chấm và lời xuất. Không huấn luyện lại trọng số, không dùng bài mới và chưa có mốc thời gian độc lập.
