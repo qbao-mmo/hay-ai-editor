@@ -146,3 +146,9 @@ Giữ nguyên checkpoint Medium + LoRA, chạy toàn bộ hai bài validation g�
 Bộ lọc phát hiện cụm lặp bất thường bị ngắt thành nhiều câu ngắn. Trên bài tiếng Anh với beam 5, lỗi chèn giảm từ 28 xuống 3, thay thế giảm từ 54 xuống 45, lỗi bỏ sót tăng từ 66 lên 76. Cần nghe lại các đoạn có tốc độ hát rất nhanh. Giữ beam 1 cho thử nghiệm Medium + LoRA. Không áp dụng mức cải thiện của beam 5 cho mô hình mặc định.
 
 28 kiểm thử đạt. Đã chạy lại phép đo từ kết quả trung gian, kiểm tra manifest, mã âm thanh và checkpoint. Chưa có bản thu độc lập mới hoặc mốc thời gian đã nghe duyệt. Trên tập kiểm tra cũ, số liệu gần nhất vẫn là 70,38% theo 1 − WER. Chưa đạt mục tiêu 100%.
+
+## Cập nhật lần 15 · Đối chiếu văn bản thực xuất
+
+Đã chấm lại 8 tệp TXT có sẵn từ hai bài kiểm tra, hai kích thước Whisper và hai cấu hình có hoặc không có LoRA. Trên bài tiếng Anh, đầu ra TXT của small ít hơn 1 đơn vị so với lời nhận diện trong JSON, của medium ít hơn 2 đơn vị. Trên bài tiếng Việt cả bốn cặp trùng sau chuẩn hóa. Chưa kết luận nguyên nhân chênh lệch.
+
+Medium + LoRA có 242 phép sửa ở dữ liệu ASR và 241 ở TXT trên 817 đơn vị tham chiếu. Điểm 1 − WER tương ứng 70,38% và 70,50%. Đây là cùng một lượt nhận diện. Phần chênh lệch do cách xuất không chứng minh mô hình đã cải thiện. Lệnh chấm pilot báo riêng export_wer, export_cer và cờ export_matches_asr cho từng bản ghi. Chưa có dữ liệu kiểm tra mới hay LRC được nghe duyệt để đo thời gian.

@@ -77,6 +77,13 @@ def compare(root, t, selected=False, *, backbone=False):
             result[name] = evaluate(
                 truth, read(path / "asr.json")["lines"], C["tolerance"]
             )
+            exported = parse((path / "lyrics.txt").read_text())
+            output_score = evaluate(truth, exported, C["tolerance"])
+            result[name]["export_wer"] = output_score["wer"]
+            result[name]["export_cer"] = output_score["cer"]
+            result[name]["export_matches_asr"] = tokens(exported) == tokens(
+                read(path / "asr.json")["lines"]
+            )
         if controls[0] != controls[1]:
             raise ValueError("Mismatched inference parameters")
         result["review"] = (
@@ -92,6 +99,12 @@ def compare(root, t, selected=False, *, backbone=False):
             "wer": sum(r[model]["wer"] * r[model]["reference_words"] for r in rows)
             / total,
             "cer": sum(r[model]["cer"] * r["characters"] for r in rows)
+            / sum(r["characters"] for r in rows),
+            "export_wer": sum(
+                r[model]["export_wer"] * r[model]["reference_words"] for r in rows
+            )
+            / total,
+            "export_cer": sum(r[model]["export_cer"] * r["characters"] for r in rows)
             / sum(r["characters"] for r in rows),
             "words": total,
         }
