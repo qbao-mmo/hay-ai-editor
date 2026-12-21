@@ -152,3 +152,5 @@ Bộ lọc phát hiện cụm lặp bất thường bị ngắt thành nhiều c
 Đã chấm lại 8 tệp TXT có sẵn từ hai bài kiểm tra, hai kích thước Whisper và hai cấu hình có hoặc không có LoRA. Trên bài tiếng Anh, đầu ra TXT của small ít hơn 1 đơn vị so với lời nhận diện trong JSON, của medium ít hơn 2 đơn vị. Trên bài tiếng Việt cả bốn cặp trùng sau chuẩn hóa. Chưa kết luận nguyên nhân chênh lệch.
 
 Medium + LoRA có 242 phép sửa ở dữ liệu ASR và 241 ở TXT trên 817 đơn vị tham chiếu. Điểm 1 − WER tương ứng 70,38% và 70,50%. Đây là cùng một lượt nhận diện. Phần chênh lệch do cách xuất không chứng minh mô hình đã cải thiện. Lệnh chấm pilot báo riêng export_wer, export_cer và cờ export_matches_asr cho từng bản ghi. Chưa có dữ liệu kiểm tra mới hay LRC được nghe duyệt để đo thời gian.
+
+Kiểm tra tiếp trên cả bốn đầu ra tiếng Anh cho thấy chênh lệch xuất hiện khi dựng lại câu bằng danh sách từ có mốc. Sau bước này, nội dung chuẩn hóa trùng TXT ở cả bốn tệp. Chưa xác định được vì sao các từ có mốc khác nội dung câu do bộ nhận diện trả về. Đã lưu mã và báo cáo trước ngưỡng hạn mức 5%.
