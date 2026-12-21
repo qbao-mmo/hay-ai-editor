@@ -359,3 +359,32 @@ class Pipeline(unittest.TestCase):
         row = read(self.root / "test.jsonl")
         self.assertEqual(row["reference"], "vi/Bài hát.lrc")
         self.assertEqual(row["language"], "vi")
+
+    def test_pilot_uses_reference_words_only(self):
+        from lyrics.pilot_data import anchors
+
+        reference = parse("một hai ba bốn năm sáu\nbảy tám chín mười")
+        source = ["một", "hai", "sai", "bốn", "năm", "sáu", "bảy", "tám", "chín", "mười"]
+        hyp = [
+            {
+                "words": [
+                    {"word": word, "start": i, "end": i + 0.6}
+                    for i, word in enumerate(source)
+                ]
+            }
+        ]
+        rows = anchors(reference, hyp, C["batch"])
+        self.assertEqual(len(rows), 1)
+        self.assertIn("ba", rows[0]["text"])
+        self.assertNotIn("sai", rows[0]["text"])
+        self.assertFalse(
+            anchors(
+                parse("entirely different lyrics on this recording"), hyp, C["batch"]
+            )
+        )
+
+    def test_short_chorus_is_not_a_decoder_loop(self):
+        from lyrics.loops import looping
+
+        self.assertFalse(looping({"text": "hát lên " * 3}, C["batch"]))
+        self.assertTrue(looping({"text": "hát lên " * 70}, C["batch"]))

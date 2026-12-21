@@ -56,7 +56,11 @@ def train(c):
     if {r["group"] for r in train} & {r["group"] for r in val}:
         raise ValueError("Group leakage")
     development = membership(rows, root)
-    m = whisper.load_model(c["model"], device=t["device"])
+    from .metal import load
+
+    torch.manual_seed(t.get("seed", 42))
+    torch.set_num_threads(c["threads"])
+    m = load(c["model"], t["device"])
     params = attach(m, t["rank"])
     opt = torch.optim.AdamW(params.values(), lr=t["lr"])
     checkpoint = root / "last.pt"
@@ -72,11 +76,18 @@ def train(c):
         opt.load_state_dict(state["optimizer"])
         history, best, stale = state["history"], state["best"], state["stale"]
 
-    def features(r):
-        x = whisper.load_audio(str(root / r["audio"]))
-        return whisper.log_mel_spectrogram(
+    # The encoder is frozen. Cache bounded features on host RAM for repeat epochs.
+    from functools import lru_cache
+
+    @lru_cache(maxsize=t.get("cache_chunks", 96))
+    def features(path):
+        x = whisper.load_audio(str(root / path))
+        mel = whisper.log_mel_spectrogram(
             whisper.pad_or_trim(x), n_mels=m.dims.n_mels
         ).to(m.device)
+
+        with torch.no_grad():
+            return m.encoder(mel[None])[0].cpu()
 
     def sequence(r):
         tok = whisper.tokenizer.get_tokenizer(
@@ -106,15 +117,15 @@ def train(c):
             batch = [train[j] for j in idx]
             xs, ys = zip(*(sequence(r) for r in batch))
             pad = nn.utils.rnn.pad_sequence
-            logits = m(
-                torch.stack([features(r) for r in batch]),
-                pad(xs, batch_first=True).to(m.device),
-            )
+            encoded = torch.stack([features(r["audio"]) for r in batch]).to(m.device)
+            logits = m.decoder(pad(xs, batch_first=True).to(m.device), encoded)
             loss = nn.functional.cross_entropy(
                 logits.transpose(1, 2),
                 pad(ys, batch_first=True, padding_value=-100).to(m.device),
             )
             n = t["accumulate"]
+            if not torch.isfinite(loss):
+                raise ValueError("Non-finite LoRA loss")
             (loss / min(n, len(batches) - i // n * n)).backward()
             if (i + 1) % n == 0 or i == len(batches) - 1:
                 nn.utils.clip_grad_norm_(params.values(), 1.0)
@@ -127,7 +138,9 @@ def train(c):
                 options = whisper.DecodingOptions(
                     language=r["language"], without_timestamps=True, fp16=False
                 )
-                pred = whisper.decode(m, features(r), options).text
+                pred = whisper.decode(
+                    m, features(r["audio"]).to(m.device), options
+                ).text
                 scores.append(
                     evaluate(
                         [{"text": r["text"], "start": None}],

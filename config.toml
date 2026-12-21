@@ -57,3 +57,24 @@ frame_ms = 20
 max_leading_silence = 0.35
 min_active_db = -43
 preroll = 0.06
+
+[batch]
+output = "runs/batch10"
+model = "small"
+device = "mps"
+threads = 2
+epochs = 4
+rank = 8
+lr = 0.0001
+accumulate = 4
+patience = 2
+min_match = 0.65
+min_words = 5
+max_seconds = 22
+max_pause = 2.0
+pad = 0.18
+loop_min_words = 24
+loop_max_diversity = 0.23
+retry_window = 10
+max_pair_wer = 0.85
+min_pair_lines = 3

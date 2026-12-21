@@ -92,3 +92,22 @@ Khi tạo tập dữ liệu, chương trình ghi mã SHA-256 của từng đoạ
 Khi chấm, chương trình kết hợp danh sách trong checkpoint với manifest hiện có. Một adapter cũ thiếu danh sách vẫn có thể dùng để nhận diện nhưng không được tính điểm độc lập. Tệp trung gian của phép đo nằm riêng trong runs/evaluation/. Dữ liệu PCM trùng khớp sẽ bị phát hiện kể cả khi đã đổi tên hoặc sửa thông tin phụ. Cách này không đảm bảo phát hiện bản nén lại, dịch thời gian, cắt đoạn hay phối lại. Vẫn dùng chung mã nhóm cho tất cả bản ghi của một bài. Không có cách kiểm tra toàn bộ dữ liệu tiền huấn luyện của Whisper từ checkpoint cục bộ.
 
 Để lập danh sách kiểm tra từ hai thư mục vi và en, chạy `python -m lyrics.holdout "NHAC BO SUNG/Kiem tra"`. Kiểm tra các mã nhóm trong test.jsonl, gán cùng mã với các bản phối tương ứng trong dữ liệu phát triển nếu có. Khi đã xác minh lời và không có bài trùng, chạy `python -m lyrics.benchmark "NHAC BO SUNG/Kiem tra/test.jsonl"`. Luôn lập lại danh sách khi thay đổi dữ liệu.
+
+## Huấn luyện thử từ 5 WAV Việt và 5 WAV Anh
+
+Cấu hình [batch] trong config.toml dùng Whisper small, GPU Apple Silicon cho encoder và decoder, CPU cho DTW và Demucs. Cần thêm python-docx khi đọc Word. Quy trình thử dùng thư mục Usuk và Việt, mỗi thư mục con có một WAV và một bản lời cùng tên dạng .lrs.docx. Phần nhập đọc các đoạn văn bản và loại nhãn cấu trúc nằm riêng giữa ngoặc vuông. Các tệp riêng được lưu dưới runs/batch10/ và không đẩy Git.
+
+```sh
+python -m pip install python-docx
+python -m lyrics.songbook "/duong/dan/thu-muc-10-bai" --separate
+python -m lyrics.batch alignment
+python -m lyrics.pilot_data
+python -m lyrics.pilot fit
+python -m lyrics.batch base
+python -m lyrics.batch candidate
+python -m lyrics.pilot compare
+```
+
+Mỗi ngôn ngữ dành bài cuối theo thứ tự đường dẫn cho kiểm tra độc lập và bài áp cuối cho validation. Nếu bài validation bị loại và còn ít nhất hai bài phù hợp, chuyển bài train cuối cùng cùng ngôn ngữ sang validation. Kiểm tra songs.json trước khi huấn luyện. selection.json phản ánh phân chia cuối cùng. Không thêm bản phối khác của bài kiểm tra vào dữ liệu phát triển.
+
+Chế độ thử chỉ dùng chữ từ Word làm nhãn và mốc từ nhận diện để cắt âm thanh. Chỉ chọn các câu có điểm khớp tối thiểu cùng mốc hai đầu, loại cặp sai khác nhiều. Nhãn này chưa được con người nghe duyệt. Dữ liệu thử tách biệt với manifest được duyệt bằng lệnh approve. Checkpoint được chọn theo WER trung bình trên các đoạn validation. evaluation.json đo WER và CER trên bản thu kiểm tra nguyên bài. Không chấm thời gian từ lời Word thiếu mốc.

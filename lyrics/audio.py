@@ -80,9 +80,10 @@ def isolate(path, out, c):
 
 @lru_cache(1)
 def backbone(model, device, adapter="", revision=""):
-    import whisper
 
-    net = whisper.load_model(model, device=device)
+    from .metal import load
+
+    net = load(model, device)
     if adapter:
         from .train import restore
 

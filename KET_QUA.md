@@ -76,3 +76,7 @@ Nhận diện tự động tổng hợp xác suất từ tối đa ba đoạn gi
 ## Cập nhật lần 8
 
 Đã khởi tạo cửa sổ chính từ bản clone của gói Git bằng Qt offscreen trên Mac, kích thước 1500 × 940. Đã tạo công cụ nhập danh sách kiểm tra Việt và Anh, kiểm tra thiếu lời, bản ghi trùng và LRC thiếu mốc. 17 kiểm thử đạt. Dữ liệu bổ sung chưa nằm trong bộ kiểm tra độc lập.
+
+## Cập nhật lần 9
+
+Đã nhập 10 cặp WAV và Word không có mốc thời gian. Hai cặp tiếng Anh không có câu nào đạt ngưỡng khớp nên đang được cách ly. Đã thêm bộ lọc lặp bất thường và nhận diện lại trên cửa sổ ngắn. Thử cập nhật LoRA trên Metal thành công, lưu được checkpoint. 19 kiểm thử đạt. Đây là báo cáo trước khi đo mô hình trên hai bài kiểm tra giữ riêng.
