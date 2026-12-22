@@ -1,12 +1,14 @@
 """Routing, validation and clean-install checks for the two song engines."""
 
+import os
+import sys
 import tempfile
 import unittest
 from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
-from integration.vocal_bridge import is_experiment
+from integration.vocal_bridge import ENGINE_LABELS, is_experiment, run_backend
 from lyrics.common import C, save
 from lyrics.engine_eval import check_routes, frozen_routes
 from lyrics.engines import engine_config, route
@@ -14,6 +16,28 @@ from lyrics.specialist import prepare_language
 
 
 class Engines(unittest.TestCase):
+    def test_editor_reports_current_language_and_tempo(self):
+        command = [
+            sys.executable,
+            "-c",
+            'print("engine vi large-v3\\nprivate.wav first_pass\\noverlap vi 70.0 3\\ntempo vi 0.9")',
+        ]
+        lines = []
+        run_backend(command, Path.cwd(), os.environ, lines.append)
+        self.assertEqual(
+            lines,
+            [
+                ENGINE_LABELS["engine:vi"],
+                "Đang nghe chồng đoạn từ 01:10",
+                "Nhạc Việt · Đang nghe lại ở tốc độ 0,9×",
+            ],
+        )
+        command[-1] = (
+            'import sys; sys.stderr.write("!" * 65536); sys.exit("error detail")'
+        )
+        with self.assertRaisesRegex(RuntimeError, "error detail"):
+            run_backend(command, Path.cwd(), os.environ, None)
+
     def test_language_routing_without_local_trials(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(C["batch"], output=tmp):
             cfg = engine_config("auto")

@@ -20,7 +20,7 @@ python -m lyrics infer "english.mp3" --engine en
 python -m lyrics infer "bai-moi.mp4" --engine auto
 ```
 
-Kết quả ở runs/batch10/engines/vi, en hoặc auto, trong inference/MA_BAN_THU/blind. Với --engine auto, có thể dùng --language vi hoặc --language en nếu đã biết ngôn ngữ. Hai bộ cố định từ chối ngôn ngữ mâu thuẫn trên dòng lệnh.
+Kết quả ở runs/batch10/engines/vi, en hoặc auto, trong inference/MA_BAN_THU/blind. Với --engine auto, có thể dùng --language vi hoặc --language en nếu đã biết ngôn ngữ. Hai bộ cố định từ chối ngôn ngữ mâu thuẫn trên dòng lệnh. Thanh trạng thái trong ứng dụng hiển thị bộ đã chọn, thời điểm bắt đầu cửa sổ và tốc độ ở những lượt cần chạy thêm.
 
 ### Đo lại trên dữ liệu đã chuẩn bị
 
@@ -37,6 +37,8 @@ python -m lyrics.benchmark "NHAC BO SUNG/Kiem tra/test.jsonl" --trial bilingual_
 Trên máy đã chốt bản đầu, dùng `--trial bilingual` để chạy lại cấu hình cũ. Mỗi bản giữ riêng kết quả xác thực và kiểm tra. Bản `bilingual_v2` có thể dùng lại kết quả nhận diện thô và các cửa sổ đã khớp đầu vào. Mỗi tốc độ được lưu riêng trong thư mục tempo. Xóa bộ nhớ đệm này nếu thay đổi bản dựng FFmpeg và cần chạy lại phép đổi tốc độ. Cấu hình tiếng Anh không thêm các lượt đổi tốc độ.
 
 Để so sánh hai lần chấm cùng bài, dùng `python -m lyrics.listen runs/So-sanh.zip --trial bilingual_v2 --compare bilingual`. Giải nén và mở `Nghe-thu/index.html`. Khi lời hoặc mốc thay đổi, chọn **Bản mới** hay **Bản trước** trong khi nghe. Các liên kết tải lời trong trang đổi theo lựa chọn. Trang đối chiếu Word sử dụng kết quả mới.
+
+Khi chấm bằng `lyrics.benchmark --trial`, hệ thống kiểm tra trùng toàn bộ chuỗi lời sau khi bỏ mốc, dấu câu, kiểu viết hoa và xuống dòng. Việc này giúp phát hiện lời đã dùng ở các đợt trước, kể cả bản chuyển sang định dạng khác. Vẫn cần xếp các bản cover, remix và lời sửa của cùng bài vào cùng nhóm. Bản có thêm bớt từ có thể vượt qua kiểm tra trùng toàn văn.
 
 ### Huấn luyện riêng với đoạn học đổi tốc độ
 

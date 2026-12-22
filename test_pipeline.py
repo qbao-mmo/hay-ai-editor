@@ -436,6 +436,19 @@ class Pipeline(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Duplicate audio"):
                 benchmark(index, c, trial="large_v3")
             self.assertEqual(run.call_args.args[-1]["model"], "large-v3")
+            run.reset_mock()
+            save(old / "reference.txt", "LỜI BÀI\nhát!")
+            save(self.root / "song.txt", "[00:01.20]lời bài hát")
+            song = read(self.root / "songs.json")[0]
+            song["reference_sha256"] = digest(old / "reference.txt")
+            save(self.root / "songs.json", [song])
+            with self.assertRaisesRegex(ValueError, "Repeated full lyrics"):
+                benchmark(index, c, trial="large_v3")
+            run.assert_not_called()
+            save(old / "reference.txt", "changed")
+            with self.assertRaisesRegex(ValueError, "reference changed"):
+                benchmark(index, c, trial="large_v3")
+            run.assert_not_called()
             save(self.root / "manifest.jsonl", "changed")
             with self.assertRaisesRegex(ValueError, "manifest changed"):
                 benchmark(index, c, trial="large_v3")

@@ -66,6 +66,25 @@ class HoldoutIntegrity(unittest.TestCase):
         self.assertEqual(report["songs"][0]["group"], "corrected")
         self.assertEqual(report["index_sha256"], digest(self.index))
 
+    def test_same_reference_under_another_name_rejected_before_trial(self):
+        from lyrics.provenance import membership
+
+        duplicate = self.root / self.items[1]["reference"]
+        duplicate.write_text("[00:00.25] SONG!")
+        prepare(self.root, self.cfg)
+        excluded = dict(membership([]), lyrics=[])
+        with (
+            patch(
+                "lyrics.benchmark.fresh_trial",
+                return_value=(self.cfg, excluded, "test"),
+            ),
+            patch("lyrics.benchmark.process") as run,
+            self.assertRaisesRegex(ValueError, "Repeated full lyrics"),
+        ):
+            benchmark(self.index, self.cfg, trial="bilingual_v2")
+        run.assert_not_called()
+        self.assertFalse(self.report.exists())
+
     def test_manual_and_mixed_indexes_report_unpinned_rows(self):
         with patch("lyrics.benchmark.process", side_effect=self.fake_infer):
             for i, expected in enumerate(("mixed", "unpinned")):

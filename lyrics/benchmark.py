@@ -15,6 +15,14 @@ def records(path):
     return [json.loads(s) for s in path.read_text().splitlines() if s.strip()]
 
 
+def lyric_id(lines):
+    """Identify exact repeats of an entire normalized lyric, ignoring LRC times."""
+    words = tokens(lines)
+    if not words:
+        raise ValueError("Empty evaluation reference")
+    return group_id(" ".join(words))
+
+
 def fresh_trial(batch, name, prior_runs):
     """Exclude prior pilot recordings, even when the winning model has no adapter."""
     from .trial import selected_config
@@ -30,6 +38,7 @@ def fresh_trial(batch, name, prior_runs):
     ):
         raise ValueError("Trial development manifest changed")
     excluded = membership(records(manifest), trial)
+    excluded["lyrics"] = []
     previous = prior_runs / "manifest.jsonl"
     if previous.is_file():
         for key, values in membership(records(previous), prior_runs).items():
@@ -38,6 +47,11 @@ def fresh_trial(batch, name, prior_runs):
         excluded["recordings"].append(song["id"])
         excluded["groups"].append(group_id(song["group"]))
         excluded["mix_pcm"].append(pcm_id(batch / song["id"] / "mix.wav"))
+        if "reference_sha256" in song:
+            reference = batch / song["id"] / "reference.txt"
+            if digest(reference) != song["reference_sha256"]:
+                raise ValueError("Prior trial reference changed")
+            excluded["lyrics"].append(lyric_id(parse(read_lyrics(reference))))
     for report in prior_runs.glob("*/comparison.json"):
         folder = report.parent
         excluded["recordings"].append(folder.name)
@@ -45,6 +59,11 @@ def fresh_trial(batch, name, prior_runs):
             group_id(Path(read(folder / "metadata.json")["name"]).stem)
         )
         excluded["mix_pcm"].append(pcm_id(folder / "mix.wav"))
+        pair = folder / "pair.json"
+        if pair.is_file():
+            lines = read(pair)["lines"]
+            if tokens(lines):
+                excluded["lyrics"].append(lyric_id(lines))
     return selected, excluded, digest(choice)
 
 
@@ -107,6 +126,7 @@ def benchmark(index, c, *, trial=None):
     groups = set(dev["groups"])
     known = set(dev["recordings"])
     seen_pcm = set(dev["mix_pcm"]) | set(dev["chunks"])
+    seen_lyrics = set(excluded["lyrics"]) if excluded else set()
     # Preflight the entire list before transcribing even the first song.
     pairs = []
     for item in records(index):
@@ -118,6 +138,17 @@ def benchmark(index, c, *, trial=None):
         key = pair["audio_sha256"][:16]
         if key in known:
             raise ValueError(f"Empty or overlapping recording/group: {group}")
+        if trial:
+            # Only the fingerprint participates in preflight. Inference never
+            # receives reference text, alignment or metadata from this file.
+            ref = index.parent / pair["reference"]
+            fingerprint = lyric_id(parse(read_lyrics(ref)))
+            if fingerprint in seen_lyrics:
+                raise ValueError(
+                    f"Repeated full lyrics in independent evaluation: {group}"
+                )
+            seen_lyrics.add(fingerprint)
+            snapshot(index.parent, pair)
         groups.add(group_id(group))
         known.add(key)
         pair["group"] = group

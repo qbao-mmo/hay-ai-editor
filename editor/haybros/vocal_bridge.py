@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import tomllib
 from pathlib import Path
 
@@ -120,6 +121,49 @@ def pilot_ready(model=PILOT_ID):
         return False
 
 
+def describe_stage(message):
+    """Translate only known machine messages and keep file names out of the status bar."""
+    fields = message.strip().split()
+    match fields:
+        case ["engine", ("vi" | "en") as lang, _]:
+            return ENGINE_LABELS["engine:" + lang]
+        case ["tempo", "vi", factor] if re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", factor):
+            return f"Nhạc Việt · Đang nghe lại ở tốc độ {factor.replace('.', ',')}×"
+        case ["overlap", ("vi" | "en"), start, _] if re.fullmatch(
+            r"[0-9]+(?:\.[0-9]+)?", start
+        ):
+            minutes, seconds = divmod(int(start.split(".")[0]), 60)
+            return f"Đang nghe chồng đoạn từ {minutes:02d}:{seconds:02d}"
+        case _:
+            return None
+
+
+def run_backend(command, root, env, progress):
+    with (
+        tempfile.TemporaryFile() as errors,
+        subprocess.Popen(
+            command,
+            cwd=root,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=errors,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        ) as child,
+    ):
+        for line in child.stdout:
+            status = describe_stage(line)
+            if progress and status:
+                progress(status)
+        if child.wait():
+            errors.seek(max(0, errors.tell() - 8192))
+            details = errors.read().decode("utf-8", errors="replace").strip()
+            raise RuntimeError(
+                details[-1800:] or f"Nhận diện dừng với mã {child.returncode}"
+            )
+
+
 def run(audio, base, model, language, formats, progress):
     root = Path(os.environ["HAY_VOCALS"])
     env = os.environ.copy()
@@ -159,11 +203,7 @@ def run(audio, base, model, language, formats, progress):
     ]
     if progress:
         progress("Demucs đang tách giọng và Whisper đang nhận diện…")
-    result = subprocess.run(
-        command, check=False, cwd=root, env=env, capture_output=True, text=True
-    )
-    if result.returncode:
-        raise RuntimeError(result.stderr[-1800:])
+    run_backend(command, root, env, progress)
     with open(audio, "rb") as f:
         key = hashlib.file_digest(f, "sha256").hexdigest()[:16]
     folder = root / output / key

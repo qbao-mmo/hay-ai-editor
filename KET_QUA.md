@@ -409,3 +409,18 @@ Lệnh tạo gói nghe hỗ trợ `--compare` để đổi bản lời trong lú
 Tiếng Việt giảm 22 lỗi bỏ sót và 8 lỗi thay, tăng 4 lỗi chèn. Tổng giảm 26 lỗi, cải thiện 5,73 điểm phần trăm cho tiếng Việt và 3,18 điểm phần trăm khi gộp. Ở tiếng Anh, cả bốn tệp xuất trùng từng byte với bản trước. Đã đọc lại tệp xuất và kiểm tra điểm khớp với kết quả trong bộ nhớ. Hai bài này đã được chấm ở các lần trước và được chỉ định ngôn ngữ. Cần thêm bài mới để đánh giá độc lập. Chưa có mốc chuẩn của hai bài để chấm thời gian.
 
 Gói nghe trên máy có 54 câu tiếng Việt, 36 câu tiếng Anh và 50 câu ở bài phát triển. Đã kiểm tra mã băm ba bản phối và ba giọng tách, so với gói trước. Đã dùng Chrome ẩn kiểm tra đổi bản lời và đổi nguồn âm thanh ngay tại vị trí đã chọn. Các trang nghe có cả âm thanh và văn bản riêng nên chỉ lưu trên máy.
+
+## Cập nhật lần 35 · Kết quả train LoRA riêng từng ngôn ngữ
+
+Đã chạy hai đợt train Large V3 riêng, LoRA hạng 8, tốc độ học 0,00005. Mỗi đợt dừng sau ba vòng vì WER không giảm thêm trong hai vòng liên tiếp. Bảng dưới là **WER trung bình từng đoạn xác thực**, càng thấp càng tốt. Mỗi đoạn có trọng số như nhau. Phép đo này khác cách tính điểm lời trên toàn bài.
+
+| Ngôn ngữ | Đoạn học | Đoạn xác thực | Gốc | Vòng 1 | Vòng 2 | Vòng 3 |
+|---|---:|---:|---:|---:|---:|---:|
+| Việt | 76 | 8 | 23,62% | 24,10% | 24,10% | 24,97% |
+| Anh | 33 | 11 | 43,61% | 43,61% | 43,61% | 43,61% |
+
+Giữ trọng số gốc ở cả hai bộ vì chưa có cải thiện ở cấp đoạn. Đã lưu và xác minh hai tệp LoRA cùng danh sách dữ liệu trên máy. Không dùng hai bài kiểm tra để lựa chọn LoRA. Không chấm thêm hai bộ trọng số này trên bài giữ riêng. Điểm 76,01% đến từ cấu hình nhận diện đã chốt trước đợt train.
+
+Kiểm tra độc lập có thêm bước loại trùng toàn bộ lời sau chuẩn hóa, bên cạnh nhóm bài, mã bản thu và dữ liệu âm thanh. Cả hai cấu hình đã nhận diện được 13 bộ lời đã dùng. Vẫn cần người cung cấp chỉ rõ các bản phối khác lời của cùng bài. 92 kiểm thử Python đạt, Ruff không báo lỗi.
+
+Đã thử trên giao diện Qt ẩn ở hai đoạn xác thực. Cả bốn lần chọn tay và tự chọn đều lưu, mở lại dự án và đọc phụ đề thành công. Đoạn Việt có 6 câu, đoạn Anh có 5 câu. Tám tệp TXT, SRT, LRC theo câu và LRC theo từ trùng từng byte giữa hai chế độ. Trạng thái hiển thị đúng bộ nhận diện, mốc cửa sổ và ba lượt tốc độ tiếng Việt. Đây là kiểm tra tích hợp trên đoạn ngắn.
