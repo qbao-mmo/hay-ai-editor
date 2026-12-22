@@ -458,3 +458,9 @@ Bổ sung `--auto-language` cho lệnh benchmark với cấu hình phân tuyến
 Chạy thử từ âm thanh với hai trích đoạn phát triển đặt tên trung tính, dài 18 và 17 giây. Chọn đúng 2/2. Điểm lời tính trên đoạn Việt có 13 lỗi trên 56 đơn vị, đoạn Anh có 10 lỗi trên 49 đơn vị. Lời xuất trùng kết quả đã căn của bộ tự nhận diện. Không có mốc LRC cho hai đoạn. Đây là kiểm tra cách chấm trên đoạn đã biết, chưa thể kết luận độ chính xác tự chọn cho bài mới. Điểm trên hai bài giữ riêng trước đây vẫn là 76,01% khi chỉ định ngôn ngữ.
 
 101 kiểm thử Python đạt. Ruff đạt. Đã kiểm tra thư mục tiếp nhận, chưa có bản thu kèm lời mới. Muốn đo trên bài độc lập cần thêm bản thu chưa từng dùng và lời đã kiểm tra, ưu tiên LRC cho từng ngôn ngữ.
+
+## Cập nhật lần 39 · Mốc hạn mức còn 5%
+
+Đã khôi phục nhánh codex/hay-ai-editor ở commit 3aeb66c từ Git bundle trong thư mục trống. Cả 119 tệp khớp từng byte với ZIP mã nguồn. Đã đọc và đối chiếu từng tệp của hai gói nghe trên máy, gồm 28 tệp so sánh hai lần nhận diện và 25 tệp căn lời có sẵn. Hai gói không có lỗi nén hoặc khác dữ liệu đã giải nén.
+
+Đã đối chiếu mã cấu hình bilingual_v2 và cộng lại 196 lỗi trên 817 đơn vị từ hai bài giữ riêng, đạt 76,01% theo 1 − WER với ngôn ngữ chỉ định. Cả 101 kiểm thử đã đạt. Thử tự chọn mới chỉ dùng trích đoạn phát triển. Còn thiếu nhạc và lời mới độc lập để đo mục tiêu 100% và LRC đã nghe duyệt để đánh giá thời gian. Danh sách CAN_CUNG_CAP.md nêu dữ liệu cần bổ sung. Tệp âm thanh, lời riêng và trọng số tiếp tục được giữ trên máy.
