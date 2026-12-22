@@ -397,3 +397,15 @@ Các lượt bổ sung chỉ đọc âm thanh. Khi bỏ phiếu cần ít nhất
 Các bản bổ sung vẫn thuộc nhóm bài gốc. Đã kiểm tra lại mã băm của tệp nguồn và âm thanh, giới hạn 30 giây của Whisper và khả năng chạy lại. Cả hai cấu hình kiểm tra độc lập loại 13 bản thu đã xử lý trên máy. Chưa có bản ghi mới trong thư mục bổ sung. Bước này chưa xác nhận tăng độ chính xác.
 
 Lệnh tạo gói nghe hỗ trợ `--compare` để đổi bản lời trong lúc phát cùng bản thu. Mỗi trang chỉ lưu một bản phối và một tệp giọng. Bộ chọn phiên bản chỉ xuất hiện khi kết quả thay đổi. Đã chạy 90 kiểm thử đạt và kiểm tra cú pháp JavaScript.
+
+## Cập nhật lần 34 · Kết quả hai bài giữ riêng của bilingual_v2
+
+| Ngôn ngữ | Thay | Chèn | Bỏ sót | Lỗi / đơn vị | 1 − WER trước | 1 − WER mới | CER mới |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Việt | 37 | 64 | 28 | 129 / 454 | 65,86% | **71,59%** | 24,17% |
+| Anh | 24 | 12 | 31 | 67 / 363 | 81,54% | **81,54%** | 13,40% |
+| Gộp | 61 | 76 | 59 | 196 / 817 | 72,83% | **76,01%** | — |
+
+Tiếng Việt giảm 22 lỗi bỏ sót và 8 lỗi thay, tăng 4 lỗi chèn. Tổng giảm 26 lỗi, cải thiện 5,73 điểm phần trăm cho tiếng Việt và 3,18 điểm phần trăm khi gộp. Ở tiếng Anh, cả bốn tệp xuất trùng từng byte với bản trước. Đã đọc lại tệp xuất và kiểm tra điểm khớp với kết quả trong bộ nhớ. Hai bài này đã được chấm ở các lần trước và được chỉ định ngôn ngữ. Cần thêm bài mới để đánh giá độc lập. Chưa có mốc chuẩn của hai bài để chấm thời gian.
+
+Gói nghe trên máy có 54 câu tiếng Việt, 36 câu tiếng Anh và 50 câu ở bài phát triển. Đã kiểm tra mã băm ba bản phối và ba giọng tách, so với gói trước. Đã dùng Chrome ẩn kiểm tra đổi bản lời và đổi nguồn âm thanh ngay tại vị trí đã chọn. Các trang nghe có cả âm thanh và văn bản riêng nên chỉ lưu trên máy.
