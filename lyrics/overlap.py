@@ -24,7 +24,7 @@ def windows(size, settings):
             break
 
 
-def decode_windows(wav, out, c):
+def decode_windows(wav, out, c, *, reuse=None):
     """No text/labels are loaded. A completed window can be reused after interruption."""
     opts = c["overlap"]
     mix = wav.with_name("mix.wav")
@@ -56,9 +56,14 @@ def decode_windows(wav, out, c):
     out.mkdir(exist_ok=True, parents=True)
     for start, end in windows(len(x), opts):
         cache = out / f"{start}-{end}.json"
-        if cache.exists():
-            state = read(cache)
+        prior = cache
+        if not prior.exists() and reuse is not None:
+            prior = reuse / cache.name
+        if prior.is_file():
+            state = read(prior)
             if state["inputs"] == identity:
+                if prior != cache:
+                    save(cache, state)
                 output.append(state["window"])
                 continue
         segments = []
@@ -224,7 +229,10 @@ def consensus(rows, views, stem, c):
                 if base is None:
                     pending.append(voted)
                     continue
-                if norm(voted["word"]) != norm(base["word"]):
+                if norm(voted["word"]) != norm(base["word"]) and (
+                    "min_gain" not in cfg
+                    or voted["probability"] >= base["probability"] + cfg["min_gain"]
+                ):
                     base = dict(
                         base, word=voted["word"], probability=voted["probability"]
                     )
@@ -249,10 +257,14 @@ def consensus(rows, views, stem, c):
     return {"lines": [{"words": result}], "inserted": inserted, "changed": changed}
 
 
-def refine(wav, out, rows, c):
+def refine(wav, out, rows, c, *, reuse=None):
     from .sync import reflow
 
-    views = decode_windows(wav, out / "windows", c)
+    views = decode_windows(wav, out / "windows", c, reuse=reuse)
+    if "tempo" in c["overlap"]:
+        from .tempo import views as tempo_views
+
+        views.extend(tempo_views(wav, out / "tempo", c))
     data = consensus(rows, views, decode(wav, RATE, 1)[0], c)
     data["lines"] = reflow(data["lines"], c)
     save(out / "consensus.json", data)

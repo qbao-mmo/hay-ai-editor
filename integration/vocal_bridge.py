@@ -11,7 +11,7 @@ from pathlib import Path
 
 PILOT_ID = "medium-lora"
 ENGINE_LABELS = {
-    "engine:vi": "Nhạc Việt · Giọng nhỏ và điệp khúc",
+    "engine:vi": "Nhạc Việt · Nghe kỹ ở ba tốc độ",
     "engine:en": "Nhạc tiếng Anh · Nghe chồng đoạn",
     "engine:auto": "Tự chọn · Việt / Anh",
 }

@@ -8,7 +8,7 @@ Mở **HAY Editor Vocals.command** → **Nguồn & AI Lyrics**. Để trống ô
 
 | Tùy chọn | Xử lý |
 |---|---|
-| **Nhạc Việt · Giọng nhỏ và điệp khúc** | Large V3, nghe lại khoảng giọng nhỏ, tách khi lặng 3 giây, đối chiếu điệp khúc trong bài. |
+| **Nhạc Việt · Nghe kỹ ở ba tốc độ** | Large V3, nghe lại giọng nhỏ và các đoạn chồng nhau. Cân âm lượng giọng, bổ sung ba lượt 0,8×, 0,9× và 1×, quy mốc về bản gốc, đối chiếu điệp khúc. Chạy lâu hơn. |
 | **Nhạc tiếng Anh · Nghe chồng đoạn** | Large V3, thêm lượt nghe cửa sổ 28 giây, bước 14 giây, kết hợp những từ được nhiều đoạn xác nhận rồi đối chiếu điệp khúc. Tốn thêm thời gian. |
 | **Tự chọn · Việt / Anh** | Nghe các đoạn giọng mạnh, chọn một trong hai bộ cho toàn bài. Với bài song ngữ, ưu tiên chọn tay ngôn ngữ chính. |
 
@@ -27,12 +27,14 @@ Kết quả ở runs/batch10/engines/vi, en hoặc auto, trong inference/MA_BAN_
 Sau khi có large_pauses và large_overlap, chạy ba bước base, train và lora của lyrics.specialist cho en, cùng hai bước train và lora cho vi. Lệnh freeze bên dưới so sánh các ứng viên trên từng bài xác thực, cả trước và sau khi đối chiếu điệp khúc. Chỉ ghi nhận khi cấu hình triển khai khớp kết quả tốt nhất. Lệnh evaluate sử dụng hai bài đã giữ riêng, với ngôn ngữ được cung cấp. Dùng benchmark với bộ mới đã nghe duyệt để có đánh giá độc lập.
 
 ```sh
-python -m lyrics.trial freeze bilingual
-python -m lyrics.trial evaluate bilingual
-python -m lyrics.differences bilingual
-python -m lyrics.listen runs/HAY-Viet-Anh.zip --trial bilingual
-python -m lyrics.benchmark "NHAC BO SUNG/Kiem tra/test.jsonl" --trial bilingual
+python -m lyrics.trial freeze bilingual_v2
+python -m lyrics.trial evaluate bilingual_v2
+python -m lyrics.differences bilingual_v2
+python -m lyrics.listen runs/HAY-Hai-engine-v2.zip --trial bilingual_v2
+python -m lyrics.benchmark "NHAC BO SUNG/Kiem tra/test.jsonl" --trial bilingual_v2
 ```
+
+Trên máy đã chốt bản đầu, dùng `--trial bilingual` để chạy lại cấu hình cũ. Mỗi bản giữ riêng kết quả xác thực và kiểm tra. Bản `bilingual_v2` có thể dùng lại kết quả nhận diện thô và các cửa sổ đã khớp đầu vào. Mỗi tốc độ được lưu riêng trong thư mục tempo. Xóa bộ nhớ đệm này nếu thay đổi bản dựng FFmpeg và cần chạy lại phép đổi tốc độ. Cấu hình tiếng Anh không thêm các lượt đổi tốc độ.
 
 ## Cài từ Git
 

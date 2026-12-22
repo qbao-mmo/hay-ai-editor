@@ -163,7 +163,7 @@ epochs = 4
 source = "large_pauses"
 
 [engines]
-vi = "large_pauses"
+vi = "vi_tempo"
 en = "large_overlap"
 
 [engines.chorus]
@@ -180,4 +180,33 @@ min_overlap = 0.5
 [trials.bilingual]
 model = "large-v3"
 routed = true
+profiles = {vi = "large_pauses", en = "large_overlap"}
 candidates = ["large_pauses", "large_overlap"]
+
+[trials.bilingual_v2]
+model = "large-v3"
+routed = true
+reuse_trial = "bilingual"
+candidates = ["large_pauses", "large_overlap", "vi_tempo"]
+
+[trials.vi_tempo]
+model = "large-v3"
+profile_language = "vi"
+source = "large_overlap"
+retry_relative_db = 14
+retry_break_seconds = 3.0
+
+[trials.vi_tempo.overlap]
+seconds = 28
+stride = 14
+mix_weight = 0.35
+min_support = 2
+time_tolerance = 1.2
+min_gain = 0.05
+
+[trials.vi_tempo.overlap.tempo]
+frame_seconds = 0.5
+target_db = -18.0
+floor_db = -43.0
+max_gain_db = 18.0
+speeds = [0.8, 0.9, 1.0]

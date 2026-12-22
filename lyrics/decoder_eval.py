@@ -129,7 +129,8 @@ def decode(root, out, c, song, *, reuse=None):
     if "overlap" in c:
         from .overlap import refine
 
-        final["lines"] = refine(wav, dest, final["lines"], c)
+        windows = reuse / str(c["beam"]) / song["id"] / "windows" if reuse else None
+        final["lines"] = refine(wav, dest, final["lines"], c, reuse=windows)
     rows = reflow(final["lines"], c)
     if "chorus" in c:
         from .chorus import repair

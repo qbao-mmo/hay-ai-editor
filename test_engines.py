@@ -20,10 +20,11 @@ class Engines(unittest.TestCase):
             en = route(cfg, "en")
             vi = route(cfg, "vi")
             self.assertIn("overlap", en)
-            self.assertNotIn("overlap", vi)
+            self.assertIn("tempo", vi["overlap"])
+            self.assertNotIn("tempo", en["overlap"])
             self.assertEqual(en["language"], "en")
             self.assertEqual(vi["language"], "vi")
-            self.assertNotIn("overlap", cfg)
+            self.assertIn("tempo", cfg["overlap"])
             self.assertEqual(cfg["language"], "auto")
             self.assertNotEqual(
                 engine_config("vi")["output"], engine_config("en")["output"]
@@ -40,6 +41,17 @@ class Engines(unittest.TestCase):
             engine_config("auto", "es")
         self.assertEqual(engine_config("vi", "auto")["language"], "vi")
         self.assertEqual(engine_config("auto", "en")["language"], "en")
+
+    def test_historical_routes_are_independent_of_new_profile(self):
+        profiles = C["trials"]["bilingual"]["profiles"]
+        choice = {"profiles": profiles, "routes": frozen_routes(profiles)}
+        cfg = check_routes(choice, profiles)
+        self.assertNotIn("overlap", route(cfg, "vi"))
+        self.assertNotIn("tempo", route(cfg, "en")["overlap"])
+        with self.assertRaisesRegex(ValueError, "changed"):
+            check_routes(choice)
+        with self.assertRaisesRegex(ValueError, "disagree"):
+            route(dict(cfg, engine_profiles={"en": "vi_tempo"}), "en")
 
     def test_reject_changed_profiles(self):
         cfg = {

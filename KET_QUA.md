@@ -370,3 +370,19 @@ Mốc đầu câu trong ±0,5 giây tăng từ 42/48 lên **45/48 (93,75%)**. Gh
 ## Cập nhật lần 31 · Chấm lại ngoại tuyến
 
 Chạy `python -m lyrics.rescore runs/Nghe-Hai-engine/02 "loi-da-duyet.lrc"` để chấm thư mục nghe đã giải nén mà không chạy lại mô hình. Cần LRC riêng đã nghe duyệt. Đã tái hiện 45/48 mốc trên 7 Years và xác minh lệnh từ chối dùng chính LRC đã xuất làm đáp án. Kiểm tra trùng tệp không bảo đảm nguồn lời độc lập. Chưa có LRC mới cho hai bài giữ riêng.
+
+## Cập nhật lần 32 · Thử tốc độ nghe riêng cho tiếng Việt
+
+Đã cố định cấu hình `bilingual_v2` trên hai bài xác thực trước khi chấm lại các bài giữ riêng. Vẫn dùng trọng số Large V3 gốc. Thay đổi ở bước nhận diện và ghép từ. Không cập nhật trọng số trong lần thử tốc độ này.
+
+| Cấu hình xác thực tiếng Việt | Lỗi trên 442 đơn vị |
+|---|---:|
+| Bản đã chốt lần trước, giọng nhỏ và điệp khúc | 101 |
+| Thêm ba tốc độ 1×, 1,16×, 1,30× | 108 |
+| Cùng ba tốc độ nhanh, thêm các đoạn chồng nhau | 100 |
+| Tốc độ 0,8×, 0,9×, 1×, đoạn chồng nhau | 96 |
+| Cùng ba tốc độ chậm, chỉ thay khi độ tin cậy tăng ít nhất 0,05 | **95** |
+
+Bản chọn giảm số lỗi thay từ 54 xuống 53, lỗi bỏ sót từ 43 xuống 38, giữ 4 lỗi chèn. Điểm lời xác thực tiếng Việt là 78,51%, CER 15,04%. Tiếng Anh giữ 83 lỗi trên 458 đơn vị. Điểm gộp xác thực là **80,22%** với 178 lỗi trên 900 đơn vị. Một bài mỗi ngôn ngữ và nhiều lần thử trên cùng bài có thể khiến kết quả lạc quan.
+
+Các lượt bổ sung chỉ đọc âm thanh. Khi bỏ phiếu cần ít nhất hai lượt đồng ý và quá nửa số lượt bổ sung đã ghép vào vị trí đó. Bộ lọc kiểm tra năng lượng giọng ở thời gian gốc. Chi phí lớn nhất là nghe thêm toàn bài ở ba tốc độ. Giữ đường chạy cũ qua `--trial bilingual` trên máy có cấu hình đã chốt. Đã kiểm tra lại cả hai cấu hình và 86 kiểm thử Python đạt. Ruff đạt.

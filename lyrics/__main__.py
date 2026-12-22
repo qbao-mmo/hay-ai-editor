@@ -190,6 +190,10 @@ def process(p, mode="run", online=False, c=C, *, refs=None):
         from .overlap import VERSION
 
         extra = [VERSION, c["overlap"], digest(root / "mix.wav")]
+        if "tempo" in c["overlap"]:
+            from .tempo import VERSION as TEMPO_VERSION
+
+            extra.append(TEMPO_VERSION)
     if "chorus" in c:
         extra.extend(
             ["chorus-v1", c["chorus"], params("line_gap", "line_seconds", "line_words")]

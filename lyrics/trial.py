@@ -67,6 +67,8 @@ def choose(options):
 
 def freeze(root, name):
     trial, settings = trial_spec(root, name)
+    if settings.get("profile_language"):
+        raise ValueError("Validate language-specific profiles in a routed trial")
     if settings.get("routed"):
         from .engine_eval import freeze_routes
 
@@ -173,7 +175,10 @@ def selected_config(root, name):
     if settings.get("routed"):
         from .engine_eval import check_routes
 
-        return dict(check_routes(decision), output=str(trial / "inference"))
+        return dict(
+            check_routes(decision, settings.get("profiles")),
+            output=str(trial / "inference"),
+        )
     winner = decision["winner"]
     if (
         decision["model"] != settings["model"]
@@ -192,7 +197,7 @@ def selected_config(root, name):
 
 
 def evaluate_holdout(root, name):
-    trial, _ = trial_spec(root, name)
+    trial, spec = trial_spec(root, name)
     choice = read(trial / "choice.json")
     if digest(root / "manifest.jsonl") != choice["manifest_sha256"]:
         raise ValueError("Development data changed")
@@ -237,10 +242,12 @@ def evaluate_holdout(root, name):
             from .engines import route
 
             cfg = route(c, song["language"])
-            source, _ = trial_spec(root, choice["profiles"][song["language"]])
+            source, _ = trial_spec(
+                root, spec.get("reuse_trial", choice["profiles"][song["language"]])
+            )
             reuse = source / "held-out"
             if not reuse.is_dir():
-                # Only the raw decode may be shared. decode verifies its identity.
+                # Raw and window decodes have separate input and weight checks.
                 reuse = (
                     trial_spec(root, C["specialists"][song["language"]]["source"])[0]
                     / "held-out"

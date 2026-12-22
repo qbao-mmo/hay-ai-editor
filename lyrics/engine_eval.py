@@ -2,27 +2,43 @@
 
 from .chorus import repair
 from .common import C, digest, read, save, trial_spec
-from .decoder_eval import validation_songs
+from .decoder_eval import decode, validation_songs
 from .engines import LANGUAGES, engine_config, profile
 from .selection import prepare
-from .trial import controls, selected_config, verify_lines
+from .trial import controls, selected_config, settings_for, verify_lines
 
 
-def frozen_routes():
-    return {lang: controls(profile(lang)) for lang in LANGUAGES}
+def frozen_routes(profiles=None):
+    return {lang: controls(profile(lang, profiles=profiles)) for lang in LANGUAGES}
 
 
-def check_routes(choice):
-    if choice["routes"] != frozen_routes() or choice["profiles"] != {
-        lang: C["engines"][lang] for lang in LANGUAGES
-    }:
+def check_routes(choice, profiles=None):
+    expected = (
+        profiles if profiles is not None else {k: C["engines"][k] for k in LANGUAGES}
+    )
+    if choice["routes"] != frozen_routes(expected) or choice["profiles"] != expected:
         raise ValueError("Language routes changed after validation")
-    return engine_config("auto")
+    return engine_config("auto", profiles=expected)
 
 
-def inputs(root, lang, candidates):
+def inputs(root, lang, candidates, group):
     for name in candidates:
-        base, _ = trial_spec(root, name)
+        base, settings = trial_spec(root, name)
+        if "profile_language" in settings:
+            if settings["profile_language"] != lang:
+                continue
+            source, _ = trial_spec(root, settings["source"])
+            cfg = dict(settings_for(base, settings, False, 1), language=lang)
+            for song in group:
+                decode(
+                    root,
+                    base / "base-validation",
+                    cfg,
+                    song,
+                    reuse=source / "base-validation",
+                )
+            yield name, base / "base-validation" / "1", cfg["model"], ""
+            continue
         cfg = selected_config(root, name)
         if cfg["adapter"] or cfg["beam"] != 1:
             raise ValueError("Unexpected baseline adapter or beam")
@@ -54,6 +70,7 @@ def freeze_routes(root, name):
     songs = validation_songs(root)
     prepare(root, trial)
     profiles = {}
+    expected = spec.get("profiles", C["engines"])
     comparison = {}
     winners = []
     for lang in LANGUAGES:
@@ -61,7 +78,7 @@ def freeze_routes(root, name):
         if not group:
             raise ValueError("Missing validation language")
         options = []
-        for key, path, model, adapter in inputs(root, lang, spec["candidates"]):
+        for key, path, model, adapter in inputs(root, lang, spec["candidates"], group):
             for chorus in (False, True):
                 results = []
                 for song in group:
@@ -109,7 +126,7 @@ def freeze_routes(root, name):
             flush=True,
         )
         if (
-            best["name"] != C["engines"][lang]
+            best["name"] != expected[lang]
             or not best["chorus"]
             or best["model"] != spec["model"]
         ):
@@ -133,7 +150,7 @@ def freeze_routes(root, name):
         "model": spec["model"],
         "manifest_sha256": digest(root / "manifest.jsonl"),
         "profiles": profiles,
-        "routes": frozen_routes(),
+        "routes": frozen_routes(profiles),
         "validation": comparison,
         "winner": winner,
         "options": [winner],
