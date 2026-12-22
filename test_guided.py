@@ -1,5 +1,6 @@
 """Regression checks for aligning a supplied lyric separately from blind ASR."""
 
+import shutil
 import tempfile
 import unittest
 import wave
@@ -9,7 +10,7 @@ from zipfile import ZipFile
 
 import numpy as np
 
-from lyrics.__main__ import align_engine
+from lyrics.__main__ import align_engine, main
 from lyrics.common import C, digest, read, save
 from lyrics.engines import engine_config, profile
 from lyrics.guided import RATE, locate, plan, synchronize, voiced_span
@@ -158,3 +159,56 @@ class Guided(unittest.TestCase):
         self.assertIn("Lời đã cung cấp", (track / "index.html").read_text())
         with self.assertRaisesRegex(ValueError, "blind recognition"):
             score(track, self.reference)
+
+    def test_automatic_downloads_keep_blind_and_guided_results_separate(self):
+        inbox = self.root / "inbox"
+        inbox.mkdir()
+        audio = inbox / "test.wav"
+        shutil.copyfile(self.root / "mix.wav", audio)
+        shutil.copyfile(audio, inbox / "partial.crdownload.wav")
+        output = self.root / "output"
+        dest = output / digest(audio)[:16]
+        ref = audio.with_suffix(".lrc")
+        with (
+            patch.dict(C, output=str(output), downloads=str(inbox), stable_seconds=0),
+            patch("sys.argv", ["lyrics", "run", "--engine", "auto"]),
+            patch(
+                "lyrics.__main__.isolate",
+                side_effect=lambda p, t, c: shutil.copyfile(p, t),
+            ),
+            patch(
+                "lyrics.__main__.detect_song_language", return_value={"language": "vi"}
+            ),
+            patch("lyrics.__main__.transcribe", return_value=self.hyp) as recognize,
+            patch("lyrics.__main__.recover", return_value=self.hyp),
+            patch("lyrics.__main__.trim_silent_words", return_value=self.hyp),
+            patch("lyrics.loops.clean_output", return_value=self.hyp),
+            patch("lyrics.overlap.refine", return_value=self.hyp["lines"]) as refine,
+            patch("lyrics.chorus.repair", side_effect=lambda path, lines, c: lines),
+            patch("lyrics.guided.align", side_effect=force) as align,
+        ):
+            self.assertEqual(main(), 0)
+            self.assertEqual(read(dest / "pair.json")["flags"], ["missing"])
+            original = digest(dest / "blind/lyrics.txt")
+            shutil.copyfile(self.reference, ref)
+            self.assertEqual(main(), 0)
+            self.assertEqual(read(dest / "comparison.json")["engine"], "vi")
+            self.assertTrue((dest / "aligned.state.json").exists())
+            self.assertFalse((dest / "approved.json").exists())
+            notes = dest / "synced/lyrics.notes.txt"
+            notes.write_text("manual notes")
+            self.assertEqual(
+                (dest / "synced/lyrics.txt").read_text().splitlines(),
+                ["Mây-trắng!", "Gió về?"],
+            )
+            ref.write_text("[00:01.0]Unrelated recording")
+            self.assertEqual(main(), 0)
+            self.assertIn("text mismatch", read(dest / "comparison.json")["flags"])
+            self.assertFalse((dest / "aligned.state.json").exists())
+            self.assertFalse((dest / "synced/lyrics.txt").exists())
+            self.assertEqual(notes.read_text(), "manual notes")
+            self.assertEqual(original, digest(dest / "blind/lyrics.txt"))
+            self.assertEqual(recognize.call_count, 1)
+            self.assertEqual(refine.call_count, 1)
+            self.assertEqual(align.call_count, 2)
+            self.assertEqual(len((output / "events.jsonl").read_text().splitlines()), 3)

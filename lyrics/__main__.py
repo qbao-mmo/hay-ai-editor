@@ -32,6 +32,20 @@ def process(p, mode="run", online=False, c=C, *, refs=None):
     root = Path(c["output"]).expanduser() / key[:16]
     root.mkdir(exist_ok=True, parents=True)
 
+    def clear_exports(folder):
+        for name in (
+            "lyrics.txt",
+            "lyrics.lrc",
+            "lyrics.words.lrc",
+            "lyrics.srt",
+            "export-check.json",
+        ):
+            (root / folder / name).unlink(missing_ok=True)
+
+    def invalidate_alignment():
+        (root / "aligned.state.json").unlink(missing_ok=True)
+        clear_exports("synced")
+
     def stage(name, inputs, compute, artifact=None):
         state = root / (name + ".state.json")
         out = root / (artifact or name + ".json")
@@ -39,14 +53,13 @@ def process(p, mode="run", online=False, c=C, *, refs=None):
         if out.exists() and state.exists() and read(state) == inputs:
             return out if artifact else read(out)
         state.unlink(missing_ok=True)
-        if name in ("pair", "asr", "separation"):
-            (root / "aligned.state.json").unlink(missing_ok=True)
+        if name == "aligned":
+            clear_exports("synced")
+        if name in ("pair", "asr", "separation", "timed"):
+            invalidate_alignment()
             (root / "comparison.json").unlink(missing_ok=True)
-            for f in (root / "synced").glob("lyrics.*"):
-                f.unlink()
             if name != "pair":
-                for f in (root / "blind").glob("lyrics.*"):
-                    f.unlink()
+                clear_exports("blind")
         print(p.name, name, flush=True)
         if artifact:
             temp = root / ("part-" + artifact)
@@ -72,7 +85,7 @@ def process(p, mode="run", online=False, c=C, *, refs=None):
     )
     if mode != "infer":
         if not (root / "pair.state.json").exists():
-            (root / "aligned.state.json").unlink(missing_ok=True)
+            invalidate_alignment()
         refs = sidecars(p) if refs is None else refs
         sides = [[str(f), digest(f)] for f in refs]
         pair = stage(
@@ -221,20 +234,45 @@ def process(p, mode="run", online=False, c=C, *, refs=None):
     if mode == "infer":
         return root
     if not pair["lines"]:
-        (root / "aligned.state.json").unlink(missing_ok=True)
+        invalidate_alignment()
     if pair["lines"]:
         report = evaluate(pair["lines"], asr["lines"], c["tolerance"])
         exported = evaluate(pair["lines"], timed["lines"], c["tolerance"])
         for metric in ("wer", "cer", "line_hits"):
             report["export_" + metric] = exported.get(metric)
         report["flags"] = pair["flags"].copy()
-        if 1 - report["wer"] < c["min_similarity"]:
+        guided = "engine" in c
+        if guided:
+            report["engine"] = timed["language"]
+        if 1 - (exported if guided else report)["wer"] < c["min_similarity"]:
             report["flags"].append("text mismatch")
         save(root / "comparison.json", report)
         if not report["flags"] or mode == "align":
+
+            def align_pair():
+                if not guided:
+                    return align(vocals, pair["lines"], asr, c)
+                from .guided import synchronize
+
+                location = synchronize(root, root / "pair.json", timed, c, paired=True)
+                return read(location / "lines.json")
+
+            guided_inputs = []
+            if guided:
+                from .guided import VERSION as GUIDED_VERSION
+
+                guided_inputs = [
+                    GUIDED_VERSION,
+                    digest(root / "timed.json"),
+                    c["engines"]["guided"],
+                    c["min_probability"],
+                    c["timing"]["frame_ms"],
+                    c["device"],
+                ]
             rows = stage(
                 "aligned",
                 [
+                    *guided_inputs,
                     digest(root / "asr.json"),
                     digest(root / "pair.json"),
                     c["model"],
@@ -245,11 +283,11 @@ def process(p, mode="run", online=False, c=C, *, refs=None):
                     c["adapter"] and digest(Path(c["adapter"])),
                     c["min_similarity"],
                 ],
-                lambda: align(vocals, pair["lines"], asr, c),
+                align_pair,
             )
             export(root / "synced", rows)
         else:
-            (root / "aligned.state.json").unlink(missing_ok=True)
+            invalidate_alignment()
     return root
 
 
@@ -306,12 +344,17 @@ def main():
     if args.engine:
         from .engines import engine_config
 
-        if args.mode not in ("infer", "align") or args.model or args.online:
-            parser.error("Use --engine with offline infer or align and no --model")
+        if args.mode not in ("infer", "align", "run", "watch") or args.model:
+            parser.error("Use --engine with infer, align, run or watch and no --model")
+        if args.online and args.mode not in ("run", "watch"):
+            parser.error("Use --online with run or watch when choosing an engine")
         if args.mode == "align" and not args.paths:
             parser.error("Specify the audio or directory for alignment")
         try:
             run_config = engine_config(args.engine, args.language)
+            if args.mode in ("run", "watch"):
+                # Preserve the existing approval and dataset workflow for downloads.
+                run_config["output"] = C["output"]
         except ValueError as exc:
             parser.error(str(exc))
     elif args.trial:

@@ -442,3 +442,11 @@ Hai engine và chế độ tự chọn hỗ trợ dán lời vào HAY Editor, đ
 Khi bỏ toàn bộ mốc trước khi chạy, 47/48 mốc đầu câu trong ±0,5 giây so với LRC cục bộ, tương ứng **97,92%**. Trung vị sai số tuyệt đối 0,02 giây, P90 là 0,34 giây. Câu 28 sớm 0,68 giây, vượt ngưỡng dù không có cảnh báo. LRC này chưa được người nghe duyệt. Thử riêng với LRC còn nguyên mốc, cả hai định dạng LRC xuất ra giữ đúng 48/48 mốc và văn bản. Phép thử thứ hai chỉ kiểm tra việc lưu dữ liệu.
 
 Đã chạy bốn lượt Qt ẩn trên hai đoạn ngắn, chọn tay và tự chọn ngôn ngữ. LRC và SRT mở lại đúng lời đã dán. Đã kiểm tra gói ZIP trên máy và xác nhận lệnh chấm WER ngoại tuyến từ chối gói dùng lời có sẵn. 98 kiểm thử Python đạt, Ruff đạt. Điểm máy tự nhận diện trên hai bài giữ riêng vẫn là **76,01%**. Chưa có cặp bài và lời mới để chấm độc lập.
+
+## Cập nhật lần 37 · Theo dõi thư mục tải bằng hai engine
+
+Đã kết nối `run` và `watch` với `--engine vi`, `--engine en` và `--engine auto`. Kết quả của hai lệnh vẫn ở thư mục dữ liệu để có thể duyệt và tạo manifest. Khi kiểm tra cặp, bộ theo ngôn ngữ dùng lời sau xử lý. Lời đến sau chỉ kích hoạt ghép và căn lại.
+
+Đã mô phỏng bốn lượt quét bằng lệnh watch trên một thư mục tải tạm và chạy Demucs, Whisper thật, dùng hai trích đoạn xác thực dài 18 và 17 giây. Lượt thứ nhất nhận tiếng Việt và bỏ qua tệp .crdownload.wav của bài Anh. Lượt thứ hai nhận tiếng Anh khi tệp hoàn tất, chưa có lời. Lượt thứ ba bổ sung TXT, xuất đủ bốn câu chuẩn mỗi bài và giữ nguyên giọng tách, lần nghe đầu tiên, kết quả nghe lại và mốc tự nhận diện. Lượt thứ tư thay lời Anh bằng nội dung sai. Hệ thống gắn cờ lệch lời, thu hồi bản căn trong synced và giữ nguyên bản máy tự nhận diện. Không có bài được tự động duyệt.
+
+Thử nghiệm chạy ngoại tuyến trên thư mục tạm. Không sửa cấu hình Cốc Cốc của người dùng và không để dịch vụ chạy nền. 99 kiểm thử đạt, bao gồm trường hợp ghi chú do người dùng tạo được giữ lại khi thay lời. Ruff đạt. Thư mục bổ sung chưa có bản thu mới. 10 mã bản thu WAV của đợt trước vẫn khớp.

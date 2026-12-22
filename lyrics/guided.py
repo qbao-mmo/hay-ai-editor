@@ -215,10 +215,10 @@ def split_lines(rows, words, c):
     return result
 
 
-def synchronize(folder, reference, observed, c):
+def synchronize(folder, reference, observed, c, *, paired=False):
     """Cache each completed block by voice, reference, anchors and model settings."""
     sha = digest(reference)
-    ref = parse(read_lyrics(reference))
+    ref = read(reference)["lines"] if paired else parse(read_lyrics(reference))
     if sha != digest(reference):
         raise ValueError("Lời chuẩn thay đổi khi đang đọc.")
     out = folder / "guided" / sha

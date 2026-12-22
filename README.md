@@ -22,6 +22,19 @@ python -m lyrics infer "bai-moi.mp4" --engine auto
 
 Kết quả ở runs/batch10/engines/vi, en hoặc auto, trong inference/MA_BAN_THU/blind. Với --engine auto, có thể dùng --language vi hoặc --language en nếu đã biết ngôn ngữ. Hai bộ cố định từ chối ngôn ngữ mâu thuẫn trên dòng lệnh. Thanh trạng thái trong ứng dụng hiển thị bộ đã chọn, thời điểm bắt đầu cửa sổ và tốc độ ở những lượt cần chạy thêm.
 
+### Nhận nhạc từ thư mục tải của Cốc Cốc
+
+Đặt `downloads` trong `config.toml` bằng thư mục mà Cốc Cốc dùng. Nếu cả thư mục có nhiều tệp không liên quan, chỉ định riêng thư mục bài hát trong lệnh. Chạy một lượt bằng `run` hoặc theo dõi liên tục bằng `watch`. Dừng theo dõi bằng Ctrl+C.
+
+```sh
+python -m lyrics run "thu-muc-nhac" --engine auto
+python -m lyrics watch --engine auto
+```
+
+Hai chế độ này ghi vào `output/MA_BAN_THU` để tiếp tục dùng chung các lệnh `approve` và `dataset`. Mặc định ứng dụng tìm tệp lời cùng tên trên máy. Thêm `--online` nếu muốn tìm trên LRCLIB bằng tên bài và ca sĩ. Chương trình không gửi âm thanh đi tra cứu.
+
+Xem `blind` để nghe kết quả máy, `pair.json` để kiểm tra nguồn lời, `comparison.json` để xem độ khớp và `synced` để lấy bản căn khi không có cảnh báo. Thêm hoặc đổi lời trong khi theo dõi sẽ kích hoạt ghép lại. Nếu nghi khác bản phối, sai lời hay lỗi thời gian, hệ thống vẫn giữ bản nhận diện. Cần nghe duyệt trước khi đưa vào tập học.
+
 ### Căn lời đã có bằng hai engine
 
 ```sh
