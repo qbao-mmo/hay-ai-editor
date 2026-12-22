@@ -180,6 +180,12 @@ source = "bilingual_v2"
 vi = "vi_tempo"
 en = "large_overlap"
 
+[engines.guided]
+window_seconds = 18.0
+max_gap = 2.0
+edge_seconds = 0.7
+max_anchor_offset = 1.5
+
 [engines.chorus]
 max_confidence = 0.85
 min_gain = 0.05

@@ -125,6 +125,10 @@ def describe_stage(message):
     """Translate only known machine messages and keep file names out of the status bar."""
     fields = message.strip().split()
     match fields:
+        case ["guided", n, total] if n.isdecimal() and total.isdecimal():
+            return f"Đang căn lời đã cung cấp · Đoạn {n}/{total}"
+        case ["guided-review", n, total] if n.isdecimal() and total.isdecimal():
+            return f"Đã căn {total} câu · Cần nghe lại {n} câu"
         case ["engine", ("vi" | "en") as lang, _]:
             return ENGINE_LABELS["engine:" + lang]
         case ["tempo", "vi", factor] if re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", factor):
@@ -164,7 +168,9 @@ def run_backend(command, root, env, progress):
             )
 
 
-def run(audio, base, model, language, formats, progress):
+def run(audio, base, model, language, formats, progress, *, original=None):
+    if original and model not in ENGINE_LABELS:
+        raise ValueError("Chọn bộ nhạc Việt, Anh hoặc tự chọn để căn lời.")
     root = Path(os.environ["HAY_VOCALS"])
     env = os.environ.copy()
     for key in ("PYTHONHOME", "PYTHONPATH", "PIP_TARGET"):
@@ -195,7 +201,7 @@ def run(audio, base, model, language, formats, progress):
         str(root / ".venv/bin/python"),
         "-m",
         "lyrics",
-        "infer",
+        "align" if original else "infer",
         str(Path(audio).absolute()),
         *options,
         "--language",
@@ -203,13 +209,46 @@ def run(audio, base, model, language, formats, progress):
     ]
     if progress:
         progress("Demucs đang tách giọng và Whisper đang nhận diện…")
-    run_backend(command, root, env, progress)
+    if original:
+        with tempfile.TemporaryDirectory(prefix="hay-reference-") as temp:
+            ref = Path(temp) / "reference.txt"
+            ref.write_text(original, encoding="utf-8")
+            reference_sha = hashlib.sha256(ref.read_bytes()).hexdigest()
+            run_backend([*command, "--reference", str(ref)], root, env, progress)
+    else:
+        run_backend(command, root, env, progress)
     with open(audio, "rb") as f:
         key = hashlib.file_digest(f, "sha256").hexdigest()[:16]
     folder = root / output / key
     data = json.loads((folder / "timed.json").read_text())
     if not data["lines"]:
         raise ValueError("Không tìm thấy đoạn hát đủ rõ.")
+    export = folder / "blind"
+    if original:
+        export = folder / "guided" / reference_sha
+        info = json.loads((export / "complete.json").read_text())
+        if info["kind"] != "reference-aligned" or info["inputs"][2] != reference_sha:
+            raise ValueError("Bản căn lời chưa khớp với lời đã nhập.")
+        warnings = []
+        if info["review_lines"]:
+            warnings.append(
+                "Nghe lại mốc của các câu " + ", ".join(map(str, info["review_lines"]))
+            )
+        Path(base).parent.mkdir(parents=True, exist_ok=True)
+        Path(str(base) + ".lyrics-info.json").write_text(
+            json.dumps(
+                dict(
+                    info,
+                    original_supplied=True,
+                    original_preserved=True,
+                    word_timestamps=True,
+                    warnings=warnings,
+                ),
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
     outputs = []
     for fmt in formats:
         if fmt not in ("lrc", "srt"):
@@ -217,13 +256,13 @@ def run(audio, base, model, language, formats, progress):
         target = Path(str(base) + "." + fmt)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(
-            folder / "blind" / ("lyrics.words.lrc" if fmt == "lrc" else "lyrics.srt"),
+            export / ("lyrics.words.lrc" if fmt == "lrc" else "lyrics.srt"),
             target,
         )
         outputs.append(target)
     return (
         outputs,
-        len((folder / "blind" / "lyrics.txt").read_text().splitlines()),
+        len((export / "lyrics.txt").read_text().splitlines()),
         None,
         data["language"],
     )

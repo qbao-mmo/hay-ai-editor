@@ -4,7 +4,7 @@
 
 ## Chọn bộ nhận diện theo nhạc Việt hoặc tiếng Anh
 
-Mở **HAY Editor Vocals.command** → **Nguồn & AI Lyrics**. Để trống ô lời chuẩn. Chọn một mục trong danh sách mô hình rồi bấm **Tạo lyrics từ audio**. Mỗi mục tự đặt ngôn ngữ tương ứng. Chọn lại mô hình thông thường để mở khóa ô ngôn ngữ.
+Mở **HAY Editor Vocals.command** → **Nguồn & AI Lyrics**. Để trống ô lời chuẩn khi cần máy tự nhận diện. Nếu đã có lời đúng phiên bản, dán văn bản mỗi câu một dòng hoặc dán LRC để căn lời. Chọn một mục trong danh sách mô hình rồi bấm **Tạo lyrics từ audio**. Mỗi mục tự đặt ngôn ngữ tương ứng. Chọn lại mô hình thông thường để mở khóa ô ngôn ngữ.
 
 | Tùy chọn | Xử lý |
 |---|---|
@@ -21,6 +21,20 @@ python -m lyrics infer "bai-moi.mp4" --engine auto
 ```
 
 Kết quả ở runs/batch10/engines/vi, en hoặc auto, trong inference/MA_BAN_THU/blind. Với --engine auto, có thể dùng --language vi hoặc --language en nếu đã biết ngôn ngữ. Hai bộ cố định từ chối ngôn ngữ mâu thuẫn trên dòng lệnh. Thanh trạng thái trong ứng dụng hiển thị bộ đã chọn, thời điểm bắt đầu cửa sổ và tốc độ ở những lượt cần chạy thêm.
+
+### Căn lời đã có bằng hai engine
+
+```sh
+python -m lyrics align "bai-hat.wav" --engine vi --reference "loi.docx"
+python -m lyrics align "recording.mp3" --engine en --reference "words.txt"
+python -m lyrics align "video.mp4" --engine auto --reference "loi.lrc"
+```
+
+Khi bỏ `--reference`, đặt đúng một tệp TXT, DOCX hoặc LRC cùng tên bên cạnh mỗi bản thu. Với Word, mỗi câu nên nằm trên một dòng văn bản. LRC cần mốc riêng cho từng câu. Chế độ này chạy ngoại tuyến sau khi cài đủ trọng số.
+
+Máy tự nhận diện trước rồi tìm các cụm từ trùng theo thứ tự bài hát. Whisper căn từng từ trên phần giọng tách. Với LRC, các mốc đầu câu được giữ theo độ phân giải của tệp xuất. Với TXT và Word, cần nghe lại mốc ước tính, nhất là câu ít từ trùng. Lời không khớp đủ với bản thu hoặc thiếu một câu khi xuất sẽ báo lỗi. Có thể sửa lời và chạy lại. Các đoạn đã căn của cùng phiên bản được lưu để tiếp tục sau khi gián đoạn.
+
+Kết quả tự nhận diện ở thư mục `blind`. Bản có lời chuẩn ở `guided/MA_LOI` của cùng bản ghi, có bốn định dạng và danh sách câu cần kiểm tra trong `complete.json`. Trong ứng dụng, xem cảnh báo sau khi xuất hoặc mở tệp `.lyrics-info.json` cạnh LRC. Để tạo gói nghe, dùng `python -m lyrics.listen runs/Can-loi.zip "duong-dan/den/guided/MA_LOI"`. Chỉ chấm WER của kết quả tự nhận diện. Để đo khả năng căn thời gian, bỏ mốc khỏi lời đầu vào và đối chiếu mốc máy dự đoán với LRC đã kiểm tra riêng.
 
 ### Đo lại trên dữ liệu đã chuẩn bị
 
@@ -74,7 +88,7 @@ Nếu đã có bản sao ứng dụng trong versions/, trình khởi chạy ưu 
 
 ## Bản cục bộ
 
-Mở **HAY Editor Vocals.command** trong Finder. Chọn chức năng nhận diện lời, mô hình medium, chọn vi hoặc en nếu đã biết. Chọn small khi cần thử nhanh. Ứng dụng trong Applications vẫn giữ nguyên. Bản thử dùng mã nguồn trong editor/ và Python đi kèm bản sao HAY AI Editor 3.36. Đường nhận diện mới hoạt động khi chuyển giọng thành chữ với small, medium hoặc large-v3 và không nhập lời gốc. Các chế độ dịch, căn lời đã biết trong GUI và mô hình khác vẫn dùng chức năng cũ. Dùng lệnh align bên dưới cho bộ căn lời mới. Chưa thử thao tác trực tiếp trên toàn bộ giao diện.
+Mở **HAY Editor Vocals.command** trong Finder. Ứng dụng trong Applications vẫn giữ nguyên. Bản thử dùng mã nguồn trong editor/ và Python đi kèm bản sao HAY AI Editor 3.36. Hai bộ theo ngôn ngữ và chế độ tự chọn hỗ trợ cả nhận diện lẫn căn lời. Chọn small khi cần thử nhanh. Các lựa chọn small, medium và large-v3 cũng dùng bước tách giọng khi tự nhận diện. Dịch và căn lời bằng các lựa chọn cũ vẫn dùng chức năng cũ. Đã chạy kiểm tra cửa sổ Qt ẩn trên đoạn ngắn.
 
 ## Cấu trúc
 

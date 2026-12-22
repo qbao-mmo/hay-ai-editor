@@ -424,3 +424,21 @@ Giữ trọng số gốc ở cả hai bộ vì chưa có cải thiện ở cấp
 Kiểm tra độc lập có thêm bước loại trùng toàn bộ lời sau chuẩn hóa, bên cạnh nhóm bài, mã bản thu và dữ liệu âm thanh. Cả hai cấu hình đã nhận diện được 13 bộ lời đã dùng. Vẫn cần người cung cấp chỉ rõ các bản phối khác lời của cùng bài. 92 kiểm thử Python đạt, Ruff không báo lỗi.
 
 Đã thử trên giao diện Qt ẩn ở hai đoạn xác thực. Cả bốn lần chọn tay và tự chọn đều lưu, mở lại dự án và đọc phụ đề thành công. Đoạn Việt có 6 câu, đoạn Anh có 5 câu. Tám tệp TXT, SRT, LRC theo câu và LRC theo từ trùng từng byte giữa hai chế độ. Trạng thái hiển thị đúng bộ nhận diện, mốc cửa sổ và ba lượt tốc độ tiếng Việt. Đây là kiểm tra tích hợp trên đoạn ngắn.
+
+## Cập nhật lần 36 · Căn lời theo ngôn ngữ và chấm mốc riêng
+
+Hai engine và chế độ tự chọn hỗ trợ dán lời vào HAY Editor, đọc TXT, Word hoặc LRC từ dòng lệnh. Nhận diện từ âm thanh vẫn chạy trước và lưu riêng. Phần căn lời tìm các từ trùng theo thứ tự bài, xác định đoạn có giọng rồi chạy Whisper để tìm mốc từng từ. Khi chưa có mốc, các khoảng không có từ trùng được kiểm tra trên giọng tách. Các đoạn hoàn tất được lưu để tiếp tục sau khi ngắt.
+
+| Bài phát triển | Lời đầu vào | Câu xuất đủ | Câu tự đánh dấu cần nghe |
+|---|---|---:|---:|
+| Xác thực Việt | Word đã trích văn bản | 37/37 | 8 |
+| Xác thực Anh | Word đã trích văn bản | 52/52 | 17 |
+| Bài Anh có LRC | Văn bản đã bỏ hết mốc | 48/48 | 0 |
+
+Đã đọc lại TXT, SRT, LRC theo câu và LRC theo từ của cả 137 câu. Bản xuất giữ lời đã cung cấp. Các số đếm này không đo khả năng nghe ra chữ. Cờ cảnh báo dùng độ khớp của từ, xác suất, độ lệch và thời lượng. Cờ có thể bỏ sót lỗi.
+
+### Kiểm tra mốc trên một bài phát triển
+
+Khi bỏ toàn bộ mốc trước khi chạy, 47/48 mốc đầu câu trong ±0,5 giây so với LRC cục bộ, tương ứng **97,92%**. Trung vị sai số tuyệt đối 0,02 giây, P90 là 0,34 giây. Câu 28 sớm 0,68 giây, vượt ngưỡng dù không có cảnh báo. LRC này chưa được người nghe duyệt. Thử riêng với LRC còn nguyên mốc, cả hai định dạng LRC xuất ra giữ đúng 48/48 mốc và văn bản. Phép thử thứ hai chỉ kiểm tra việc lưu dữ liệu.
+
+Đã chạy bốn lượt Qt ẩn trên hai đoạn ngắn, chọn tay và tự chọn ngôn ngữ. LRC và SRT mở lại đúng lời đã dán. Đã kiểm tra gói ZIP trên máy và xác nhận lệnh chấm WER ngoại tuyến từ chối gói dùng lời có sẵn. 98 kiểm thử Python đạt, Ruff đạt. Điểm máy tự nhận diện trên hai bài giữ riêng vẫn là **76,01%**. Chưa có cặp bài và lời mới để chấm độc lập.

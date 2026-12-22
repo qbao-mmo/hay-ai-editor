@@ -29,15 +29,19 @@ def sources(trial_name, folders):
                 raise ValueError("Changed vocals")
             yield src, pred
     for folder in folders:
-        yield folder, folder / "blind"
+        if folder.parent.name == "guided":
+            yield folder.parent.parent, folder
+        else:
+            yield folder, folder / "blind"
 
 
-def captions(rows, *, previous=False):
+def captions(rows, *, previous=False, flagged=()):
     buttons = []
-    for row in rows:
+    for n, row in enumerate(rows, 1):
         a, b = row["start"], row["end"]
+        warning = "<strong>Nghe lại · </strong>" if n in flagged else ""
         buttons.append(
-            f'<button data-start="{a}" data-end="{b}"><small>{int(a) // 60:02d}:{int(a) % 60:02d}　</small>{escape(row["text"])}</button>'
+            f'<button data-start="{a}" data-end="{b}"><small>{int(a) // 60:02d}:{int(a) % 60:02d}　</small>{warning}{escape(row["text"])}</button>'
         )
     prefix = "previous/" if previous else ""
     links = " · ".join(
@@ -77,6 +81,19 @@ def package(output, tracks, *, compare=None):
                 if abs(durations[0] - durations[1]) > 0.05:
                     raise ValueError("Mix and vocals differ in duration")
                 rows = inspect(pred, durations[0])
+                guided = pred.parent.name == "guided"
+                flagged = []
+                if guided:
+                    info = read(pred / "complete.json")
+                    if (
+                        info["kind"] != "reference-aligned"
+                        or info["inputs"][1] != digest(src / "vocals.wav")
+                        or info["inputs"][2] != pred.name
+                        or info["lines"] != len(rows)
+                    ):
+                        raise ValueError("Stale guided alignment")
+                    flagged = info["review_lines"]
+                    archive.write(pred / "complete.json", folder + "alignment.json")
                 for ext in ("txt", "lrc", "words.lrc", "srt"):
                     name = "lyrics." + ext
                     archive.write(pred / name, folder + name)
@@ -87,9 +104,11 @@ def package(output, tracks, *, compare=None):
                         render(title, read(pred / "differences.json")),
                     )
                     review = '<a href="doi-chieu.html">Nghe đoạn khác Word</a>'
-                lines = captions(rows)
+                if guided:
+                    review = f"Lời đã cung cấp · {len(flagged)} câu cần nghe lại"
+                lines = captions(rows, flagged=flagged)
                 comparison = ""
-                if src in earlier:
+                if src in earlier and not guided:
                     previous = inspect(earlier[src], durations[0])
                     if previous != rows:
                         for ext in ("txt", "lrc", "words.lrc", "srt"):
@@ -110,14 +129,16 @@ def package(output, tracks, *, compare=None):
                 )
                 archive.writestr(folder + "index.html", page)
                 links.append(
-                    f'<p><a href="{n:02}/index.html">{escape(title)}</a> · {len(rows)} câu</p>'
+                    f'<p><a href="{n:02}/index.html">{escape(title)}</a> · {len(rows)} câu · '
+                    + ("Căn lời có sẵn" if guided else "Máy nhận diện")
+                    + "</p>"
                 )
             if not links:
                 raise ValueError("No recordings")
             archive.writestr(
                 "Nghe-thu/index.html",
                 template.split("<header>")[0]
-                + "<h1>HAY · Nghe thử lời nhận diện</h1>"
+                + "<h1>HAY · Nghe thử lời và mốc thời gian</h1>"
                 + "".join(links)
                 + "</html>",
             )

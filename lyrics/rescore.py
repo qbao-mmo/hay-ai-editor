@@ -12,6 +12,8 @@ from .sync import evaluate
 
 
 def score(folder, reference):
+    if (folder / "alignment.json").exists() or folder.parent.name == "guided":
+        raise ValueError("Cannot score supplied lyrics as blind recognition")
     with wave.open(str(folder / "mix.wav")) as wav:
         duration = wav.getnframes() / wav.getframerate()
     hyp = inspect(folder, duration)

@@ -573,12 +573,13 @@ def transcript_to_files(audio: Path, output_base: Path, model_size: str = 'mediu
     * Stronger beam search with word timestamps.
     * Optional exact-lyrics alignment: AI supplies time, source TXT supplies words.
     """
-    from .vocal_bridge import is_experiment
-    if is_experiment(model_size) and (original or task != "transcribe" or not os.environ.get("HAY_VOCALS")):
+    from .vocal_bridge import ENGINE_LABELS, is_experiment
+    guided = bool(original and model_size in ENGINE_LABELS)
+    if is_experiment(model_size) and ((original and not guided) or task != "transcribe" or not os.environ.get("HAY_VOCALS")):
         raise ValueError("Mô hình thử nghiệm dùng để nhận diện trong HAY Editor Vocals. Chọn medium để căn lời đã có hoặc dịch.")
-    if os.environ.get("HAY_VOCALS") and not original and task=="transcribe" and (model_size in ("small","medium","large-v3") or is_experiment(model_size)):
+    if os.environ.get("HAY_VOCALS") and (not original or guided) and task=="transcribe" and (model_size in ("small","medium","large-v3") or is_experiment(model_size)):
         from .vocal_bridge import run
-        return run(audio,output_base,model_size,normalize_language(language),formats,progress)
+        return run(audio,output_base,model_size,normalize_language(language),formats,progress,original=original)
     try:
         from faster_whisper import WhisperModel
     except ImportError as exc:

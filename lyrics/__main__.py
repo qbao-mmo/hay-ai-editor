@@ -253,6 +253,31 @@ def process(p, mode="run", online=False, c=C, *, refs=None):
     return root
 
 
+def align_engine(audio, c, reference=None, refs=None):
+    """Run blind ASR first and keep reference-based exports in a separate folder."""
+    from .engines import route
+    from .guided import synchronize
+
+    if reference is None:
+        choices = sidecars(audio) if refs is None else refs
+        if len(choices) != 1:
+            raise ValueError("Cần một tệp lời cùng tên hoặc chỉ định --reference.")
+        reference = choices[0]
+    if not reference.is_file() or reference.suffix.lower() not in {
+        ".txt",
+        ".lrc",
+        ".docx",
+    }:
+        raise ValueError("Lời chuẩn cần là TXT, LRC hoặc DOCX.")
+    folder = process(audio, "infer", False, c)
+    observed = read(folder / "timed.json")
+    out = synchronize(folder, reference, observed, route(c, observed["language"]))
+    report = read(out / "complete.json")
+    print("guided-review", len(report["review_lines"]), report["lines"], flush=True)
+    print(out, flush=True)
+    return out
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--group")
@@ -262,6 +287,7 @@ def main():
     )
     parser.add_argument("paths", type=Path, nargs="*")
     parser.add_argument("--model")
+    parser.add_argument("--reference", type=Path)
     trials = parser.add_mutually_exclusive_group()
     trials.add_argument("--pilot", action="store_true")
     trials.add_argument("--pilot-backbone", action="store_true")
@@ -269,12 +295,21 @@ def main():
     trials.add_argument("--engine", choices=["vi", "en", "auto"])
     parser.add_argument("--online", action="store_true")
     args = parser.parse_args()
+    if args.reference and not (
+        args.engine
+        and args.mode == "align"
+        and len(args.paths) == 1
+        and args.paths[0].is_file()
+    ):
+        parser.error("--reference requires align --engine with one recording")
     run_config = C
     if args.engine:
         from .engines import engine_config
 
-        if args.mode != "infer" or args.model:
-            parser.error("Use --engine with infer and no --model")
+        if args.mode not in ("infer", "align") or args.model or args.online:
+            parser.error("Use --engine with offline infer or align and no --model")
+        if args.mode == "align" and not args.paths:
+            parser.error("Specify the audio or directory for alignment")
         try:
             run_config = engine_config(args.engine, args.language)
         except ValueError as exc:
@@ -356,7 +391,12 @@ def main():
                         ]
                         if seen.get(p) == fingerprint:
                             continue
-                    out = process(p, args.mode, args.online, c=run_config, refs=refs)
+                    if args.engine and args.mode == "align":
+                        out = align_engine(p, run_config, args.reference, refs)
+                    else:
+                        out = process(
+                            p, args.mode, args.online, c=run_config, refs=refs
+                        )
                     if args.mode == "watch" and (out / "pair.state.json").exists():
                         seen[p] = fingerprint
                     status = str(out)

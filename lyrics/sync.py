@@ -1,3 +1,5 @@
+import itertools
+import re
 from math import ceil
 from statistics import median
 
@@ -63,7 +65,7 @@ def evaluate(ref, hyp, tolerance):
     return result
 
 
-def align(path, ref, asr, c):
+def align(path, ref, asr, c, *, samples=None):
     import torch
     import whisper
     from whisper.timing import find_alignment
@@ -79,7 +81,7 @@ def align(path, ref, asr, c):
         task="transcribe",
         num_languages=model.num_languages,
     )
-    x = decode(path, 16000, 1)[0]
+    x = decode(path, 16000, 1)[0] if samples is None else samples
     measured = [
         (t, w["start"], w["end"])
         for r in asr["lines"]
@@ -137,6 +139,9 @@ def align(path, ref, asr, c):
                 "word": w.word.strip(),
                 "start": start + float(w.start),
                 "end": start + float(w.end),
+                **(
+                    {"probability": float(w.probability)} if samples is not None else {}
+                ),
             }
             for w in times
         ]
@@ -173,6 +178,30 @@ def merge_punctuation(words):
     return joined
 
 
+def word_tags(row):
+    words = merge_punctuation(row["words"])
+    if not row.get("verbatim"):
+        return " ".join(f"<{stamp(w['start'])}>{w['word'].strip()}" for w in words)
+    # Insert timestamps into the supplied text, retaining the user's spaces,
+    # apostrophes and hyphens even when Whisper splits a word into syllables.
+    text = row["text"]
+    offsets = [m.start() for m in re.finditer(r"[^\W_]+", text)]
+    spans = []
+    cursor = 0
+    for word in words:
+        size = len(norm(word["word"]).split())
+        if not size:
+            continue
+        spans.append((offsets[cursor] if cursor else 0, stamp(word["start"])))
+        cursor += size
+    if cursor != len(offsets):
+        raise ValueError("Mismatched karaoke tokens")
+    spans.append((len(text), ""))
+    return "".join(
+        f"<{time}>{text[a:b]}" for (a, time), (b, _) in itertools.pairwise(spans)
+    )
+
+
 def export(folder, rows):
     folder.mkdir(exist_ok=True, parents=True)
     (folder / "export-check.json").unlink(missing_ok=True)
@@ -186,13 +215,7 @@ def export(folder, rows):
         prefix = f"[{stamp(a)}]"
         files["txt"].append(r["text"])
         files["lrc"].append(prefix + r["text"])
-        files["words.lrc"].append(
-            prefix
-            + " ".join(
-                f"<{stamp(w['start'])}>{w['word'].strip()}"
-                for w in merge_punctuation(r["words"])
-            )
-        )
+        files["words.lrc"].append(prefix + word_tags(r))
         files["srt"].append(
             f"{len(files['srt']) + 1}\n{stamp(a, True)} --> {stamp(b, True)}\n{r['text']}\n"
         )
