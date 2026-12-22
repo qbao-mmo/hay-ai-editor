@@ -3,6 +3,7 @@ import wave
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+from zipfile import ZipFile
 
 import numpy as np
 
@@ -84,6 +85,33 @@ class TempoTests(unittest.TestCase):
 
 
 class RescoreTests(unittest.TestCase):
+    def test_compare_archive_only_for_changed_transcripts(self):
+        from lyrics.listen import package
+
+        with TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "metadata.json").write_text('{"title": "<title>"}')
+            for src in ("mix.wav", "vocals.wav"):
+                with wave.open(str(d / src), "wb") as wav:
+                    wav.setparams((1, 2, RATE, 0, "NONE", ""))
+                    wav.writeframes(bytes(4 * RATE))
+            export(d / "new", [line()])
+            with patch("lyrics.listen.sources", return_value=[(d, d / "old")]):
+                for name, changed in [("gió", True), ("mưa", False)]:
+                    export(d / "old", [line(name)])
+                    target = d / (name + ".zip")
+                    package(target, [(d, d / "new")], compare="old")
+                    with ZipFile(target) as archive:
+                        page = archive.read("Nghe-thu/01/index.html").decode()
+                        self.assertIn("&lt;title&gt;", page)
+                        self.assertEqual('id="version"' in page, changed)
+                        self.assertEqual(
+                            "Nghe-thu/01/previous/lyrics.lrc" in archive.namelist(),
+                            changed,
+                        )
+                        self.assertEqual(page.count("<audio "), 1)
+                        self.assertEqual(page.count("<section"), 1 + int(changed))
+
     def test_reviewed_timestamps_and_self_reference(self):
         with TemporaryDirectory() as tmp:
             folder = Path(tmp)

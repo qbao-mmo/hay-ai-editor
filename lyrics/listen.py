@@ -32,11 +32,37 @@ def sources(trial_name, folders):
         yield folder, folder / "blind"
 
 
-def package(output, tracks):
+def captions(rows, *, previous=False):
+    buttons = []
+    for row in rows:
+        a, b = row["start"], row["end"]
+        buttons.append(
+            f'<button data-start="{a}" data-end="{b}"><small>{int(a) // 60:02d}:{int(a) % 60:02d}　</small>{escape(row["text"])}</button>'
+        )
+    prefix = "previous/" if previous else ""
+    links = " · ".join(
+        f'<a href="{prefix}lyrics.{ext}" download>{label}</a>'
+        for ext, label in (
+            ("txt", "TXT"),
+            ("srt", "SRT"),
+            ("lrc", "LRC theo câu"),
+            ("words.lrc", "LRC theo từ"),
+        )
+    )
+    return (
+        ("<section hidden>" if previous else "<section>")
+        + f"<p><small>{links}</small></p>"
+        + "\n".join(buttons)
+        + "</section>"
+    )
+
+
+def package(output, tracks, *, compare=None):
     template = Path(__file__).with_name("listen.html").read_text()
     links = []
     if output.exists():
         raise FileExistsError(output)
+    earlier = dict(sources(compare, [])) if compare else {}
     with TemporaryDirectory(dir=output.parent) as tmp:
         path = Path(tmp) / "listen.zip"
         with ZipFile(path, "w", ZIP_DEFLATED) as archive:
@@ -61,14 +87,26 @@ def package(output, tracks):
                         render(title, read(pred / "differences.json")),
                     )
                     review = '<a href="doi-chieu.html">Nghe đoạn khác Word</a>'
-                lines = []
-                for row in rows:
-                    a, b = row["start"], row["end"]
-                    lines.append(
-                        f"""<button data-start="{a}" data-end="{b}"><small>{int(a) // 60:02d}:{int(a) % 60:02d}　</small>{escape(row["text"])}</button>"""
-                    )
+                lines = captions(rows)
+                comparison = ""
+                if src in earlier:
+                    previous = inspect(earlier[src], durations[0])
+                    if previous != rows:
+                        for ext in ("txt", "lrc", "words.lrc", "srt"):
+                            name = "lyrics." + ext
+                            archive.write(
+                                earlier[src] / name, folder + "previous/" + name
+                            )
+                        lines += captions(previous, previous=True)
+                        comparison = (
+                            '<select id="version" aria-label="Bản nhận diện">'
+                            "<option>Bản mới</option><option>Bản trước</option></select>"
+                        )
                 page = Template(template).substitute(
-                    title=escape(title), review=review, lines="\n".join(lines)
+                    title=escape(title),
+                    review=review,
+                    lines=lines,
+                    comparison=comparison,
                 )
                 archive.writestr(folder + "index.html", page)
                 links.append(
@@ -94,5 +132,8 @@ if __name__ == "__main__":
     p.add_argument("output", type=Path)
     p.add_argument("folders", nargs="*", type=Path)
     p.add_argument("--trial", choices=sorted(C["trials"]))
+    p.add_argument("--compare", choices=sorted(C["trials"]))
     args = p.parse_args()
-    package(args.output, sources(args.trial, args.folders))
+    if args.compare and not args.trial:
+        p.error("Use --compare with --trial")
+    package(args.output, sources(args.trial, args.folders), compare=args.compare)

@@ -162,6 +162,20 @@ lr = 0.00005
 epochs = 4
 source = "large_pauses"
 
+[augmentation.vi]
+model = "large-v3"
+lr = 0.00005
+epochs = 4
+speeds = [0.9]
+source = "bilingual_v2"
+
+[augmentation.en]
+model = "large-v3"
+lr = 0.00005
+epochs = 4
+speeds = [0.95, 1.05]
+source = "bilingual_v2"
+
 [engines]
 vi = "vi_tempo"
 en = "large_overlap"

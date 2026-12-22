@@ -6,8 +6,54 @@ button.active{background:#94f2d7;color:#0c2533}
 button.active small{color:#164b4e}
 button:hover{outline:1px solid #94f2d7}</style>
 
-<header><small><a href="../index.html">← Danh sách</a>　$review</small><h1>$title</h1><select aria-label="Nguồn âm thanh"><option value="mix.wav">Bản phối</option><option value="vocals.wav">Giọng đã tách</option></select>　<label><input type="checkbox" checked> Tự cuộn</label><audio controls src="mix.wav"></audio></header><p><small>Lời máy nhận diện. Nhấn một câu để nghe từ đó. <a href="lyrics.srt">SRT</a> · <a href="lyrics.words.lrc">LRC theo từ</a></small></p>$lines
-<script>const a=document.querySelector('audio'),sel=document.querySelector('select'),lines=Array.from(document.querySelectorAll('button'));let prev=null;
-sel.onchange=()=>{const t=a.currentTime,playing=!a.paused;a.pause();a.src=sel.value;a.onloadedmetadata=()=>{a.onloadedmetadata=null;a.currentTime=t;if(playing)a.play()}};
-for(const l of lines)l.onclick=()=>{a.currentTime=Number(l.dataset.start);a.play()};
-a.ontimeupdate=()=>{const l=lines.find(b=>a.currentTime>=Number(b.dataset.start)&&a.currentTime<Number(b.dataset.end));if(l===prev)return;if(prev)prev.classList.remove('active');prev=l;if(l){l.classList.add('active');if(document.querySelector('input').checked)l.scrollIntoView({block:'center',behavior:'smooth'})}};</script></html>
+<header>
+<small><a href="../index.html">← Danh sách</a>　$review</small>
+<h1>$title</h1>
+<select id="source" aria-label="Nguồn âm thanh">
+<option value="mix.wav">Bản phối</option><option value="vocals.wav">Giọng đã tách</option>
+</select>
+$comparison
+<label><input type="checkbox" checked> Tự cuộn</label>
+<audio controls src="mix.wav"></audio>
+</header>
+<small>Nhấn vào một câu để nghe từ đó.</small>
+$lines
+<script>
+const audio=document.querySelector('audio');
+const source=document.querySelector('#source');
+const version=document.querySelector('#version');
+const pages=Array.from(document.querySelectorAll('section'));
+let active=null;
+function highlight(){
+    const page=pages[version ? version.selectedIndex : 0];
+    const t=audio.currentTime;
+    const current=Array.from(page.querySelectorAll('button')).find(el=>
+        t>=Number(el.dataset.start) && t<Number(el.dataset.end));
+    if(current===active)return;
+    if(active)active.classList.remove('active');
+    active=current;
+    if(current){
+        current.classList.add('active');
+        if(document.querySelector('input').checked)
+            current.scrollIntoView({block:'center',behavior:'smooth'});
+    }
+}
+source.onchange=()=>{
+    const t=audio.currentTime, playing=!audio.paused;
+    audio.pause();
+    audio.onloadedmetadata=()=>{
+        audio.onloadedmetadata=null;
+        audio.currentTime=t;
+        if(playing)audio.play();
+    };
+    audio.src=source.value;
+};
+if(version) version.onchange=()=>{
+    pages.forEach((page,i)=>{page.hidden=i!==version.selectedIndex});
+    highlight();
+};
+for(const line of document.querySelectorAll('button')){
+    line.onclick=()=>{audio.currentTime=Number(line.dataset.start);audio.play()};
+}
+audio.ontimeupdate=highlight;
+</script></html>

@@ -386,3 +386,14 @@ Chạy `python -m lyrics.rescore runs/Nghe-Hai-engine/02 "loi-da-duyet.lrc"` đ�
 Bản chọn giảm số lỗi thay từ 54 xuống 53, lỗi bỏ sót từ 43 xuống 38, giữ 4 lỗi chèn. Điểm lời xác thực tiếng Việt là 78,51%, CER 15,04%. Tiếng Anh giữ 83 lỗi trên 458 đơn vị. Điểm gộp xác thực là **80,22%** với 178 lỗi trên 900 đơn vị. Một bài mỗi ngôn ngữ và nhiều lần thử trên cùng bài có thể khiến kết quả lạc quan.
 
 Các lượt bổ sung chỉ đọc âm thanh. Khi bỏ phiếu cần ít nhất hai lượt đồng ý và quá nửa số lượt bổ sung đã ghép vào vị trí đó. Bộ lọc kiểm tra năng lượng giọng ở thời gian gốc. Chi phí lớn nhất là nghe thêm toàn bài ở ba tốc độ. Giữ đường chạy cũ qua `--trial bilingual` trên máy có cấu hình đã chốt. Đã kiểm tra lại cả hai cấu hình và 86 kiểm thử Python đạt. Ruff đạt.
+
+## Cập nhật lần 33 · Chuẩn bị huấn luyện tăng cường và gói nghe so sánh
+
+| Ngôn ngữ | Bài học | Đoạn học gốc | Tốc độ bổ sung | Tổng đoạn học | Đoạn xác thực giữ nguyên |
+|---|---:|---:|---|---:|---:|
+| Việt | 3 | 38 | 0,9× | 76 | 8 |
+| Anh | 1 | 11 | 0,95× và 1,05× | 33 | 11 |
+
+Các bản bổ sung vẫn thuộc nhóm bài gốc. Đã kiểm tra lại mã băm của tệp nguồn và âm thanh, giới hạn 30 giây của Whisper và khả năng chạy lại. Cả hai cấu hình kiểm tra độc lập loại 13 bản thu đã xử lý trên máy. Chưa có bản ghi mới trong thư mục bổ sung. Bước này chưa xác nhận tăng độ chính xác.
+
+Lệnh tạo gói nghe hỗ trợ `--compare` để đổi bản lời trong lúc phát cùng bản thu. Mỗi trang chỉ lưu một bản phối và một tệp giọng. Bộ chọn phiên bản chỉ xuất hiện khi kết quả thay đổi. Đã chạy 90 kiểm thử đạt và kiểm tra cú pháp JavaScript.

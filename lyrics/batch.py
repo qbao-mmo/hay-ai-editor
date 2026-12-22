@@ -30,6 +30,7 @@ def inference_settings(c):
         not in (
             "metal",
             "specialists",
+            "augmentation",
             "engines",
             "trials",
             "train",

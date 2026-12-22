@@ -36,6 +36,19 @@ python -m lyrics.benchmark "NHAC BO SUNG/Kiem tra/test.jsonl" --trial bilingual_
 
 Trên máy đã chốt bản đầu, dùng `--trial bilingual` để chạy lại cấu hình cũ. Mỗi bản giữ riêng kết quả xác thực và kiểm tra. Bản `bilingual_v2` có thể dùng lại kết quả nhận diện thô và các cửa sổ đã khớp đầu vào. Mỗi tốc độ được lưu riêng trong thư mục tempo. Xóa bộ nhớ đệm này nếu thay đổi bản dựng FFmpeg và cần chạy lại phép đổi tốc độ. Cấu hình tiếng Anh không thêm các lượt đổi tốc độ.
 
+Để so sánh hai lần chấm cùng bài, dùng `python -m lyrics.listen runs/So-sanh.zip --trial bilingual_v2 --compare bilingual`. Giải nén và mở `Nghe-thu/index.html`. Khi lời hoặc mốc thay đổi, chọn **Bản mới** hay **Bản trước** trong khi nghe. Các liên kết tải lời trong trang đổi theo lựa chọn. Trang đối chiếu Word sử dụng kết quả mới.
+
+### Huấn luyện riêng với đoạn học đổi tốc độ
+
+Sau khi tạo manifest của đợt thử, chạy từng lệnh bên dưới trên Mac. Tham số nằm trong `[augmentation.vi]` và `[augmentation.en]`. Mỗi ngôn ngữ dùng thư mục riêng ở `runs/batch10/augmentation`. Đoạn học gốc, đoạn xác thực và các lần train trước được giữ nguyên.
+
+```sh
+python -m lyrics.specialist train vi --augmented
+python -m lyrics.specialist train en --augmented
+```
+
+So WER trung bình các đoạn xác thực trong `baseline.json` và `history.json`. Để đo trên bài xác thực đầy đủ sau khi chốt `bilingual_v2`, chạy `python -m lyrics.specialist lora vi --augmented` hoặc thay vi bằng en. Các lệnh này không tự thay trọng số đang dùng trong ứng dụng. Mốc start và end của bản đổi tốc độ chỉ vị trí ở bản thu gốc. Trường clip_seconds cho biết độ dài thực sau khi đổi tốc độ.
+
 ## Cài từ Git
 
 Mã CLI chạy độc lập. Cần Python 3.12, FFmpeg và FFprobe.

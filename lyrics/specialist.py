@@ -11,7 +11,7 @@ from .provenance import membership
 from .trial import selected_config, verify_lines
 
 
-def prepare_language(root, dest, lang):
+def prepare_language(root, dest, lang, *, speeds=()):
     records = [
         json.loads(s) for s in (root / "manifest.jsonl").read_text().splitlines()
     ]
@@ -21,10 +21,7 @@ def prepare_language(root, dest, lang):
         raise ValueError(
             "Need both train and validation songs for the selected language"
         )
-    contents = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
     manifest = dest / "manifest.jsonl"
-    if manifest.exists() and manifest.read_text() != contents:
-        raise ValueError("Use a fresh output for changed recordings")
     dest.mkdir(exist_ok=True, parents=True)
     for row in rows:
         chunk = Path(row["audio"])
@@ -35,21 +32,45 @@ def prepare_language(root, dest, lang):
             folder.parent.mkdir(exist_ok=True)
             folder.symlink_to((root / chunk.parent).resolve(), target_is_directory=True)
     membership(rows, dest)
+    if speeds:
+        from .augment import extend
+
+        rows = extend(rows, dest, speeds)
+        membership(rows, dest)
+    contents = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
+    if manifest.exists() and manifest.read_text() != contents:
+        raise ValueError("Use a fresh output for changed recordings")
     save(manifest, contents)
     return rows
 
 
-def run(root, lang, action):
-    spec = C["specialists"][lang]
-    dest = root / "specialists" / lang / spec["model"]
+def run(root, lang, action, *, augmented=False):
+    family = "augmentation" if augmented else "specialists"
+    spec = C[family][lang]
+    dest = root / family / lang / spec["model"]
     songs = [s for s in validation_songs(root) if s["language"] == lang]
-    rows = prepare_language(root, dest, lang)
+    rows = prepare_language(root, dest, lang, speeds=spec.get("speeds", ()))
     if {r["audio"].split("/")[0] for r in rows if r["split"] == "validation"} != {
         s["id"] for s in songs
     }:
         raise ValueError("Validation language mismatch")
     if action == "train":
-        fit(dest, dict(C["batch"], **spec))
+        settings = dict(C["batch"], **spec)
+        if augmented:
+            from .selection import baseline as score_base
+
+            state = dest / "baseline.json"
+            signature = [
+                digest(dest / "manifest.jsonl"),
+                spec["model"],
+                settings["device"],
+            ]
+            if not state.exists() or read(state)["inputs"] != signature:
+                save(
+                    state, {"inputs": signature, "metrics": score_base(dest, settings)}
+                )
+            print(lang, "baseline clips", read(state)["metrics"], flush=True)
+        fit(dest, settings)
         save(
             dest / "training.json",
             {
@@ -61,6 +82,10 @@ def run(root, lang, action):
         )
         return
     baseline = selected_config(root, spec["source"])
+    if "engine" in baseline:
+        from .engines import route
+
+        baseline = route(baseline, lang)
     adapter = ""
     if action == "lora":
         info = read(dest / "training.json")
@@ -102,5 +127,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["train", "base", "lora"])
     parser.add_argument("language", choices=sorted(C["specialists"]))
+    parser.add_argument("--augmented", action="store_true")
     args = parser.parse_args()
-    run(Path(C["batch"]["output"]), args.language, args.action)
+    run(
+        Path(C["batch"]["output"]), args.language, args.action, augmented=args.augmented
+    )
