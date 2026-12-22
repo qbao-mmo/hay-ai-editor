@@ -59,7 +59,10 @@ python -m lyrics.trial evaluate bilingual_v2
 python -m lyrics.differences bilingual_v2
 python -m lyrics.listen runs/HAY-Hai-engine-v2.zip --trial bilingual_v2
 python -m lyrics.benchmark "NHAC BO SUNG/Kiem tra/test.jsonl" --trial bilingual_v2
+python -m lyrics.benchmark "NHAC BO SUNG/Kiem tra/test.jsonl" --trial bilingual_v2 --auto-language
 ```
+
+Lệnh chấm đầu dùng ngôn ngữ trong danh sách và ghi `benchmark.json` trong thư mục inference của đợt. Lệnh có `--auto-language` để máy tự chọn bộ nhận diện, ghi riêng `benchmark-auto.json` và `evaluation-auto`. Nhãn vi/en trong danh sách chỉ dùng để kiểm tra lựa chọn và chia nhóm kết quả. Mọi bài đều được tính vào WER kể cả khi chọn sai ngôn ngữ. Trường `language_detection` đếm lựa chọn đúng và sai theo ngôn ngữ thật. Tương tự ứng dụng, máy có thể dùng gợi ý từ tên bài. Dùng tên trung tính và bỏ gợi ý trong thẻ tiêu đề nếu cần thử riêng khả năng nghe.
 
 Trên máy đã chốt bản đầu, dùng `--trial bilingual` để chạy lại cấu hình cũ. Mỗi bản giữ riêng kết quả xác thực và kiểm tra. Bản `bilingual_v2` có thể dùng lại kết quả nhận diện thô và các cửa sổ đã khớp đầu vào. Mỗi tốc độ được lưu riêng trong thư mục tempo. Xóa bộ nhớ đệm này nếu thay đổi bản dựng FFmpeg và cần chạy lại phép đổi tốc độ. Cấu hình tiếng Anh không thêm các lượt đổi tốc độ.
 

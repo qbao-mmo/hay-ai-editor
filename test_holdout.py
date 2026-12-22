@@ -66,6 +66,40 @@ class HoldoutIntegrity(unittest.TestCase):
         self.assertEqual(report["songs"][0]["group"], "corrected")
         self.assertEqual(report["index_sha256"], digest(self.index))
 
+    def test_automatic_evaluation_counts_wrong_routes_without_using_answer(self):
+        cfg = dict(self.cfg, engine="auto", language="auto")
+
+        def automatic(audio, mode, online, c):
+            self.assertEqual(c["language"], "auto")
+            folder = self.fake_infer(audio, mode, online, c)
+            timed = read(folder / "timed.json")
+            timed["language"] = "en"
+            save(folder / "timed.json", timed)
+            save(folder / "language.json", {"language": "en"})
+            return folder
+
+        with patch("lyrics.benchmark.process", side_effect=automatic):
+            benchmark(self.index, cfg, auto_language=True)
+        self.assertFalse(self.report.exists())
+        report = read(self.report.with_name("benchmark-auto.json"))
+        self.assertEqual(report["language_detection"]["accuracy"], 0.5)
+        self.assertEqual(
+            report["language_detection"]["counts_by_true_then_predicted"]["vi"]["en"], 1
+        )
+        self.assertEqual(report["summary"]["total_songs"], 2)
+        self.assertEqual(report["by_language"]["vi"]["total_songs"], 1)
+        self.assertNotIn("line_hits", report["summary"])
+
+    def test_auto_evaluation_preflight_requires_labels_and_detector(self):
+        with patch("lyrics.benchmark.process") as run:
+            with self.assertRaisesRegex(ValueError, "routed"):
+                benchmark(self.index, self.cfg, auto_language=True)
+            del self.items[-1]["language"]
+            self.write_index()
+            with self.assertRaisesRegex(ValueError, "ground-truth"):
+                benchmark(self.index, dict(self.cfg, engine="auto"), auto_language=True)
+            run.assert_not_called()
+
     def test_same_reference_under_another_name_rejected_before_trial(self):
         from lyrics.provenance import membership
 

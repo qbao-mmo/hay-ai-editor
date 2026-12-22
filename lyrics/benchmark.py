@@ -99,13 +99,17 @@ def check_index(index, expected=None):
     return current
 
 
-def benchmark(index, c, *, trial=None):
+def benchmark(index, c, *, trial=None, auto_language=False):
     index_hash = check_index(index)
     excluded = None
     choice_hash = None
     if trial:
         c, excluded, choice_hash = fresh_trial(
             Path(c["batch"]["output"]), trial, Path(c["output"]).expanduser()
+        )
+    if auto_language and (c.get("engine") != "auto" or not c["active_language_window"]):
+        raise ValueError(
+            "Automatic evaluation requires a routed trial with language detection"
         )
     root = Path(c["output"]).expanduser()
     manifest = root / "manifest.jsonl"
@@ -130,6 +134,10 @@ def benchmark(index, c, *, trial=None):
     # Preflight the entire list before transcribing even the first song.
     pairs = []
     for item in records(index):
+        if auto_language and item.get("language") not in ("vi", "en"):
+            raise ValueError(
+                "Each test recording needs a vi or en ground-truth language"
+            )
         group = norm(item["group"])
         if not group or group_id(group) in groups:
             raise ValueError(f"Empty or overlapping recording/group: {group}")
@@ -170,8 +178,10 @@ def benchmark(index, c, *, trial=None):
             False,
             dict(
                 c,
-                output=str(root / "evaluation"),
-                language=language,
+                output=str(
+                    root / ("evaluation-auto" if auto_language else "evaluation")
+                ),
+                language="auto" if auto_language else language,
             ),
         )
         fingerprint = pcm_id(folder / "mix.wav")
@@ -189,9 +199,18 @@ def benchmark(index, c, *, trial=None):
         ):
             raise ValueError("Reference timestamp outside recording")
         record = evaluate(truth, hyp, c["tolerance"])
-        record["matches_timed_text"] = tokens(hyp) == tokens(
-            read(folder / "timed.json")["lines"]
-        )
+        timed = read(folder / "timed.json")
+        record["matches_timed_text"] = tokens(hyp) == tokens(timed["lines"])
+        if auto_language:
+            predicted = timed["language"]
+            if (
+                predicted not in ("vi", "en")
+                or predicted != read(folder / "language.json")["language"]
+            ):
+                raise ValueError("Inconsistent language detection and engine output")
+            record.update(
+                predicted_language=predicted, language_correct=predicted == language
+            )
         record.update(
             group=item["group"],
             recording=item["audio_sha256"][:16],
@@ -211,6 +230,7 @@ def benchmark(index, c, *, trial=None):
     integrity = "pinned" if pinned == len(pairs) else "mixed" if pinned else "unpinned"
     report = {
         "summary": summary,
+        "language_mode": "automatic" if auto_language else "from_index_or_config",
         "input_integrity": integrity,
         "by_language": by_language,
         "trial": trial,
@@ -224,12 +244,31 @@ def benchmark(index, c, *, trial=None):
         "index_sha256": index_hash,
         "tolerance_seconds": c["tolerance"],
     }
+    if auto_language:
+        correct = sum(row["language_correct"] for row in results)
+        report["language_detection"] = {
+            "correct": correct,
+            "total": len(results),
+            "accuracy": correct / len(results),
+            "counts_by_true_then_predicted": {
+                lang: {
+                    pred: sum(
+                        row["language"] == lang and row["predicted_language"] == pred
+                        for row in results
+                    )
+                    for pred in ("vi", "en")
+                }
+                for lang in ("vi", "en")
+            },
+        }
     # A previously scored recording may change while later tracks are running.
     for item in pairs:
         snapshot(index.parent, item)
     check_index(index, index_hash)
-    save(root / "benchmark.json", report)
+    save(root / ("benchmark-auto.json" if auto_language else "benchmark.json"), report)
     print("input_integrity", integrity)
+    if auto_language:
+        print("language_detection", report["language_detection"])
     print(summary)
 
 
@@ -237,5 +276,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("index", type=Path)
     parser.add_argument("--trial", choices=sorted(C.get("trials", {})))
+    parser.add_argument(
+        "--auto-language",
+        action="store_true",
+        help="Choose the engine without reading the test language into ASR",
+    )
     args = parser.parse_args()
-    benchmark(args.index, C, trial=args.trial)
+    benchmark(args.index, C, trial=args.trial, auto_language=args.auto_language)

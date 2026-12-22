@@ -450,3 +450,11 @@ Khi bỏ toàn bộ mốc trước khi chạy, 47/48 mốc đầu câu trong ±0
 Đã mô phỏng bốn lượt quét bằng lệnh watch trên một thư mục tải tạm và chạy Demucs, Whisper thật, dùng hai trích đoạn xác thực dài 18 và 17 giây. Lượt thứ nhất nhận tiếng Việt và bỏ qua tệp .crdownload.wav của bài Anh. Lượt thứ hai nhận tiếng Anh khi tệp hoàn tất, chưa có lời. Lượt thứ ba bổ sung TXT, xuất đủ bốn câu chuẩn mỗi bài và giữ nguyên giọng tách, lần nghe đầu tiên, kết quả nghe lại và mốc tự nhận diện. Lượt thứ tư thay lời Anh bằng nội dung sai. Hệ thống gắn cờ lệch lời, thu hồi bản căn trong synced và giữ nguyên bản máy tự nhận diện. Không có bài được tự động duyệt.
 
 Thử nghiệm chạy ngoại tuyến trên thư mục tạm. Không sửa cấu hình Cốc Cốc của người dùng và không để dịch vụ chạy nền. 99 kiểm thử đạt, bao gồm trường hợp ghi chú do người dùng tạo được giữ lại khi thay lời. Ruff đạt. Thư mục bổ sung chưa có bản thu mới. 10 mã bản thu WAV của đợt trước vẫn khớp.
+
+## Cập nhật lần 38 · Chấm tự chọn ngôn ngữ riêng với chấm lời
+
+Bổ sung `--auto-language` cho lệnh benchmark với cấu hình phân tuyến. Mỗi bản thu vào bộ nhận diện với ngôn ngữ auto. Nhãn vi hoặc en dùng để đối chiếu và tổng hợp sau khi dự đoán. Báo cáo kiểm tra ngôn ngữ mà bộ nhận diện thực sự dùng, đếm cả các lần chọn sai, giữ đủ mọi bài khi tính WER và tách khỏi kết quả chạy chỉ định ngôn ngữ. Có kiểm thử cố ý chọn sai một trong hai bài để xác nhận điều này.
+
+Chạy thử từ âm thanh với hai trích đoạn phát triển đặt tên trung tính, dài 18 và 17 giây. Chọn đúng 2/2. Điểm lời tính trên đoạn Việt có 13 lỗi trên 56 đơn vị, đoạn Anh có 10 lỗi trên 49 đơn vị. Lời xuất trùng kết quả đã căn của bộ tự nhận diện. Không có mốc LRC cho hai đoạn. Đây là kiểm tra cách chấm trên đoạn đã biết, chưa thể kết luận độ chính xác tự chọn cho bài mới. Điểm trên hai bài giữ riêng trước đây vẫn là 76,01% khi chỉ định ngôn ngữ.
+
+101 kiểm thử Python đạt. Ruff đạt. Đã kiểm tra thư mục tiếp nhận, chưa có bản thu kèm lời mới. Muốn đo trên bài độc lập cần thêm bản thu chưa từng dùng và lời đã kiểm tra, ưu tiên LRC cho từng ngôn ngữ.
