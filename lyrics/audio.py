@@ -36,10 +36,26 @@ def separator(name):
     return get_model(name)
 
 
+def release(*caches):
+    """On low-memory hosts (lean_cpu), keep only one large model resident."""
+    from .common import C
+
+    if not C.get("lean_cpu"):
+        return
+    import gc
+
+    for cache in caches:
+        cache.cache_clear()
+    gc.collect()
+
+
 def isolate(path, out, c):
     import torch
     from demucs.apply import apply_model
 
+    from . import ct2
+
+    release(backbone, ct2.model)
     torch.set_num_threads(c["threads"])
     m = separator(c["separator"])
     x = torch.from_numpy(decode(path, m.samplerate, m.audio_channels))
@@ -78,6 +94,8 @@ def isolate(path, out, c):
         input=y.mean(0).cpu().numpy().tobytes(),
         check=True,
     )
+    del m, x, y
+    release(separator)
 
 
 @lru_cache(1)
@@ -85,7 +103,7 @@ def backbone(model, device, adapter="", revision=""):
 
     from .metal import load
 
-    net = load(model, device)
+    net = load(model, device, lean=not adapter)
     if adapter:
         from .train import restore
 
@@ -93,9 +111,14 @@ def backbone(model, device, adapter="", revision=""):
     return net
 
 
-def configured(c):
+def configured(c, *, torch_only=False):
     from .common import Path, digest
 
+    if not torch_only:
+        from . import ct2
+
+        if ct2.enabled(c):
+            return ct2.Model(c["model"], c["threads"])
     path = c.get("adapter", "")
     return backbone(c["model"], c["device"], path, digest(Path(path)) if path else "")
 
@@ -142,10 +165,13 @@ def detect_song_language(path, hint, c):
 
         torch.set_num_threads(c["threads"])
         model = configured(c)
-        mel = whisper.log_mel_spectrogram(
-            whisper.pad_or_trim(x[i : i + width]), n_mels=model.dims.n_mels
-        )
-        _, probs = model.detect_language(mel.to(model.device))
+        if hasattr(model, "language_probs"):
+            probs = model.language_probs(x[i : i + width])
+        else:
+            mel = whisper.log_mel_spectrogram(
+                whisper.pad_or_trim(x[i : i + width]), n_mels=model.dims.n_mels
+            )
+            _, probs = model.detect_language(mel.to(model.device))
         if c.get("engine") == "auto":
             probs = {lang: probs.get(lang, 0.0) for lang in ("en", "vi")}
         starts.append(i)

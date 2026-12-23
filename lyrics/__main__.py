@@ -23,7 +23,7 @@ from .ingest import (
     sidecar_key,
     sidecars,
 )
-from .metal import mapped_enabled
+from .metal import load_tags
 from .sync import align, evaluate, export, reflow
 
 
@@ -105,7 +105,7 @@ def process(p, mode="run", online=False, c=C, *, refs=None):
             (root / "pair.state.json").unlink()
         if mode == "pair":
             return root
-    load_mode = ["mapped"] if mapped_enabled(c["model"], c["device"]) else []
+    load_mode = load_tags(c)
     hint = select_language(meta, c)
     vocals = stage(
         "separation",
@@ -141,7 +141,7 @@ def process(p, mode="run", online=False, c=C, *, refs=None):
 
         c = route(c, language)
         print("engine", language, c["model"], flush=True)
-        load_mode = ["mapped"] if mapped_enabled(c["model"], c["device"]) else []
+        load_mode = load_tags(c)
     else:
         c = dict(c, language=language)
     raw = stage(
@@ -208,8 +208,15 @@ def process(p, mode="run", online=False, c=C, *, refs=None):
 
             extra.append(TEMPO_VERSION)
     if "chorus" in c:
+        from .sync import REFLOW_VERSION
+
         extra.extend(
-            ["chorus-v1", c["chorus"], params("line_gap", "line_seconds", "line_words")]
+            [
+                "chorus-v1",
+                REFLOW_VERSION,
+                c["chorus"],
+                params("line_gap", "line_seconds", "line_words"),
+            ]
         )
     timed = stage(
         "timed",
@@ -447,7 +454,7 @@ def main():
                     failed = True
                     traceback.print_exc()
                     status = "ERROR " + str(e)
-                with (root / "events.jsonl").open("a") as log:
+                with (root / "events.jsonl").open("a", encoding="utf-8") as log:
                     print(
                         json.dumps(
                             {

@@ -72,7 +72,7 @@ def check(audio, language, model, original=None):
         assert ready and Path(ready[0]).is_file()
         if original:
             info = json.loads(
-                Path(ready[0]).with_suffix(".lyrics-info.json").read_text()
+                Path(ready[0]).with_suffix(".lyrics-info.json").read_text(encoding="utf-8")
             )
             assert info["original_preserved"] and info["kind"] == "reference-aligned"
             assert info["language"] == language
@@ -101,5 +101,5 @@ if __name__ == "__main__":
         args.audio.resolve(),
         args.language,
         args.model,
-        args.reference.read_text() if args.reference else None,
+        args.reference.read_text(encoding="utf-8") if args.reference else None,
     )

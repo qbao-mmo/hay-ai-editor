@@ -50,7 +50,7 @@ class Guided(unittest.TestCase):
         save(self.root / "timed.json", self.hyp)
         save(self.root / "metadata.json", {"title": "Mây"})
         self.reference = self.root / "input.lrc"
-        self.reference.write_text("[00:00.25]Mây-trắng!\n[00:03.00]Gió về?\n")
+        self.reference.write_text(encoding="utf-8", newline="\n", data="[00:00.25]Mây-trắng!\n[00:03.00]Gió về?\n")
         for name in ["mix.wav", "vocals.wav"]:
             with wave.open(str(self.root / name), "wb") as wav:
                 wav.setparams((1, 2, RATE, 0, "NONE", ""))
@@ -63,8 +63,8 @@ class Guided(unittest.TestCase):
         with patch("lyrics.guided.align", side_effect=force):
             out = self.run_alignment()
         self.assertEqual(
-            parse((out / "lyrics.words.lrc").read_text()),
-            parse(self.reference.read_text()),
+            parse((out / "lyrics.words.lrc").read_text(encoding="utf-8")),
+            parse(self.reference.read_text(encoding="utf-8")),
         )
         self.assertEqual(read(out / "complete.json")["pinned"], True)
         self.assertFalse((self.root / "blind").exists())
@@ -77,7 +77,7 @@ class Guided(unittest.TestCase):
                 side_effect=[
                     force(
                         None,
-                        parse(self.reference.read_text())[:1],
+                        parse(self.reference.read_text(encoding="utf-8"))[:1],
                         None,
                         None,
                         samples=None,
@@ -129,7 +129,7 @@ class Guided(unittest.TestCase):
                 "[00:08.1]mây trắng gió về",
                 "mây trắng gió về subscribe",
             ):
-                self.reference.write_text(text)
+                self.reference.write_text(encoding="utf-8", newline="\n", data=text)
                 with self.assertRaises(ValueError):
                     self.run_alignment()
             fn.assert_not_called()
@@ -156,7 +156,7 @@ class Guided(unittest.TestCase):
         with ZipFile(archive) as z:
             z.extractall(self.root)
         track = self.root / "Nghe-thu" / "01"
-        self.assertIn("Lời đã cung cấp", (track / "index.html").read_text())
+        self.assertIn("Lời đã cung cấp", (track / "index.html").read_text(encoding="utf-8"))
         with self.assertRaisesRegex(ValueError, "blind recognition"):
             score(track, self.reference)
 
@@ -196,19 +196,19 @@ class Guided(unittest.TestCase):
             self.assertTrue((dest / "aligned.state.json").exists())
             self.assertFalse((dest / "approved.json").exists())
             notes = dest / "synced/lyrics.notes.txt"
-            notes.write_text("manual notes")
+            notes.write_text(encoding="utf-8", newline="\n", data="manual notes")
             self.assertEqual(
-                (dest / "synced/lyrics.txt").read_text().splitlines(),
+                (dest / "synced/lyrics.txt").read_text(encoding="utf-8").splitlines(),
                 ["Mây-trắng!", "Gió về?"],
             )
-            ref.write_text("[00:01.0]Unrelated recording")
+            ref.write_text(encoding="utf-8", newline="\n", data="[00:01.0]Unrelated recording")
             self.assertEqual(main(), 0)
             self.assertIn("text mismatch", read(dest / "comparison.json")["flags"])
             self.assertFalse((dest / "aligned.state.json").exists())
             self.assertFalse((dest / "synced/lyrics.txt").exists())
-            self.assertEqual(notes.read_text(), "manual notes")
+            self.assertEqual(notes.read_text(encoding="utf-8"), "manual notes")
             self.assertEqual(original, digest(dest / "blind/lyrics.txt"))
             self.assertEqual(recognize.call_count, 1)
             self.assertEqual(refine.call_count, 1)
             self.assertEqual(align.call_count, 2)
-            self.assertEqual(len((output / "events.jsonl").read_text().splitlines()), 3)
+            self.assertEqual(len((output / "events.jsonl").read_text(encoding="utf-8").splitlines()), 3)

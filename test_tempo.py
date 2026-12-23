@@ -90,7 +90,7 @@ class RescoreTests(unittest.TestCase):
 
         with TemporaryDirectory() as tmp:
             d = Path(tmp)
-            (d / "metadata.json").write_text('{"title": "<title>"}')
+            (d / "metadata.json").write_text(encoding="utf-8", newline="\n", data='{"title": "<title>"}')
             for src in ("mix.wav", "vocals.wav"):
                 with wave.open(str(d / src), "wb") as wav:
                     wav.setparams((1, 2, RATE, 0, "NONE", ""))
@@ -120,12 +120,12 @@ class RescoreTests(unittest.TestCase):
                 wav.writeframes(bytes(4 * RATE))
             export(folder, [line(), line("gió", 1.5)])
             ref = folder / "review.lrc"
-            ref.write_text("[00:00.60]mưa\n[00:00.85]gió\n")
+            ref.write_text(encoding="utf-8", newline="\n", data="[00:00.60]mưa\n[00:00.85]gió\n")
             result = score(folder, ref)
             self.assertEqual(result["hits"], 1)
             self.assertEqual(result["wer"], 0)
             for invalid in ["mưa", "[00:02.0]mưa", "[00:00.2]mưa\n[00:00.2]gió"]:
-                ref.write_text(invalid)
+                ref.write_text(encoding="utf-8", newline="\n", data=invalid)
                 with self.assertRaises(ValueError):
                     score(folder, ref)
             for ext in ["lrc", "words.lrc"]:

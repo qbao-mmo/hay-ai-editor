@@ -268,7 +268,7 @@ def synchronize(folder, reference, observed, c, *, paired=False):
         raise ValueError("Bản thu hoặc lời chuẩn đã thay đổi.")
     export(out, output)
     actual = check(out, folder / "mix.wav")
-    karaoke = parse((out / "lyrics.words.lrc").read_text())
+    karaoke = parse((out / "lyrics.words.lrc").read_text(encoding="utf-8"))
     if any(
         [r["text"] for r in rows] != [r["text"] for r in ref]
         for rows in (actual, karaoke)

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 
 from .common import C, digest, read, save
@@ -11,9 +12,19 @@ from .provenance import membership
 from .trial import selected_config, verify_lines
 
 
+def link_folder(link, target):
+    """Symlink a folder. Windows needs admin rights for that, so use a junction."""
+    if os.name == "nt":
+        import _winapi
+
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        link.symlink_to(target, target_is_directory=True)
+
+
 def prepare_language(root, dest, lang, *, speeds=()):
     records = [
-        json.loads(s) for s in (root / "manifest.jsonl").read_text().splitlines()
+        json.loads(s) for s in (root / "manifest.jsonl").read_text(encoding="utf-8").splitlines()
     ]
     membership(records, root)
     rows = [r for r in records if r["language"] == lang]
@@ -30,7 +41,7 @@ def prepare_language(root, dest, lang, *, speeds=()):
         folder = dest / chunk.parent
         if not folder.exists():
             folder.parent.mkdir(exist_ok=True)
-            folder.symlink_to((root / chunk.parent).resolve(), target_is_directory=True)
+            link_folder(folder, (root / chunk.parent).resolve())
     membership(rows, dest)
     if speeds:
         from .augment import extend
@@ -38,7 +49,7 @@ def prepare_language(root, dest, lang, *, speeds=()):
         rows = extend(rows, dest, speeds)
         membership(rows, dest)
     contents = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
-    if manifest.exists() and manifest.read_text() != contents:
+    if manifest.exists() and manifest.read_text(encoding="utf-8") != contents:
         raise ValueError("Use a fresh output for changed recordings")
     save(manifest, contents)
     return rows

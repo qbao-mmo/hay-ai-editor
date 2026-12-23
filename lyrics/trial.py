@@ -38,7 +38,7 @@ def verify_lines(root, directory, song):
     actual = check(directory, folder / "mix.wav")
     if tokens(actual) != tokens(rows):
         raise ValueError("Export lost words")
-    return measure(parse(ref.read_text()), actual)
+    return measure(parse(ref.read_text(encoding="utf-8")), actual)
 
 
 def controls(settings):
@@ -203,7 +203,7 @@ def evaluate_holdout(root, name):
         raise ValueError("Development data changed")
     c = selected_config(root, name)
     dev = membership(
-        [json.loads(s) for s in (root / "manifest.jsonl").read_text().splitlines()],
+        [json.loads(s) for s in (root / "manifest.jsonl").read_text(encoding="utf-8").splitlines()],
         root,
     )
     if c["adapter"]:

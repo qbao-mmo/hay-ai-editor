@@ -51,7 +51,7 @@ def compare(root, t, selected=False, *, backbone=False):
         known.add(pcm)
         if digest(d / "reference.txt") != song["reference_sha256"]:
             raise ValueError("Changed reference")
-        truth = parse((d / "reference.txt").read_text())
+        truth = parse((d / "reference.txt").read_text(encoding="utf-8"))
         result = {
             "id": song["id"],
             "language": song["language"],
@@ -77,7 +77,7 @@ def compare(root, t, selected=False, *, backbone=False):
             result[name] = evaluate(
                 truth, read(path / "asr.json")["lines"], C["tolerance"]
             )
-            exported = parse((path / "lyrics.txt").read_text())
+            exported = parse((path / "lyrics.txt").read_text(encoding="utf-8"))
             output_score = evaluate(truth, exported, C["tolerance"])
             result[name]["export_wer"] = output_score["wer"]
             result[name]["export_cer"] = output_score["cer"]

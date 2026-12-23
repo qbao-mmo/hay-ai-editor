@@ -464,3 +464,21 @@ Chạy thử từ âm thanh với hai trích đoạn phát triển đặt tên t
 Đã khôi phục nhánh codex/hay-ai-editor ở commit 3aeb66c từ Git bundle trong thư mục trống. Cả 119 tệp khớp từng byte với ZIP mã nguồn. Đã đọc và đối chiếu từng tệp của hai gói nghe trên máy, gồm 28 tệp so sánh hai lần nhận diện và 25 tệp căn lời có sẵn. Hai gói không có lỗi nén hoặc khác dữ liệu đã giải nén.
 
 Đã đối chiếu mã cấu hình bilingual_v2 và cộng lại 196 lỗi trên 817 đơn vị từ hai bài giữ riêng, đạt 76,01% theo 1 − WER với ngôn ngữ chỉ định. Cả 101 kiểm thử đã đạt. Thử tự chọn mới chỉ dùng trích đoạn phát triển. Còn thiếu nhạc và lời mới độc lập để đo mục tiêu 100% và LRC đã nghe duyệt để đánh giá thời gian. Danh sách CAN_CUNG_CAP.md nêu dữ liệu cần bổ sung. Tệp âm thanh, lời riêng và trọng số tiếp tục được giữ trên máy.
+
+## Cập nhật lần 40 · Chạy được trên Windows và thử ghép nhiều mô hình tiếng Việt
+
+Mã nguồn chạy được trên cả macOS và Windows. `config.toml` giữ nguyên giá trị cho Mac. Máy khác có thể ghi đè bằng `config.local.toml`, tệp này không đưa lên Git. Đọc ghi tệp luôn dùng UTF-8. Có thêm đường nhận diện CTranslate2 tùy chọn cho máy chỉ có CPU, tắt mặc định. Bước chia câu ưu tiên ngắt trước chữ viết hoa đầu câu, áp dụng cho cả hai hệ điều hành, nên kết quả chia câu đã lưu sẽ được tính lại.
+
+Bảng dưới đo trên năm bài phát triển tiếng Việt, 2.217 đơn vị, chạy CPU trên Windows. Mốc Large V3 là cấu hình `large_pauses` qua CTranslate2 int8, chưa có ba tốc độ của lần 32.
+
+| Cách nhận diện | WER |
+|---|---:|
+| Large V3 | 20,07% |
+| ChunkFormer-RNNT-Large-Vie, giọng tách | 18,31% |
+| Bỏ phiếu Large V3, ChunkFormer và VietASR, thông số chọn theo kiểu bỏ ra từng bài | **15,88%** |
+
+`lyrics/ensemble.py` là bộ bỏ phiếu theo độ tin cậy. Bộ này **chưa nối vào pipeline** và chưa đo trên bài giữ riêng. Năm bài này gồm cả bài từng dùng để xác thực và kiểm tra ở các lần trước, nên không phải phép đo độc lập. Chưa rõ dữ liệu huấn luyện của ChunkFormer có chứa các bài này hay không.
+
+Trong bài tiếng Việt 454 đơn vị, hai mô hình khác kiến trúc cùng nghe ra trọn một điệp khúc ở khoảng 3:50 đến 4:10 mà lời tham chiếu không có. Cần người nghe kiểm tra lại. Chưa sửa lời tham chiếu.
+
+110 kiểm thử Python đạt trên Windows với cả cấu hình Mac và cấu hình riêng của máy. Chưa chạy lại trên máy Mac.

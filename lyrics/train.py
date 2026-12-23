@@ -48,7 +48,7 @@ def train(c):
     t = c["train"]
     root = Path(c["output"]).expanduser()
     manifest = root / "manifest.jsonl"
-    rows = [json.loads(line) for line in manifest.read_text().splitlines()]
+    rows = [json.loads(line) for line in manifest.read_text(encoding="utf-8").splitlines()]
     train = [r for r in rows if r["split"] == "train"]
     val = [r for r in rows if r["split"] == "validation"]
     if not train or not val:
@@ -60,7 +60,7 @@ def train(c):
 
     torch.manual_seed(t.get("seed", 42))
     torch.set_num_threads(c["threads"])
-    m = load(c["model"], t["device"])
+    m = load(c["model"], t["device"], lean=False)
     params = attach(m, t["rank"])
     opt = torch.optim.AdamW(params.values(), lr=t["lr"])
     checkpoint = root / "last.pt"

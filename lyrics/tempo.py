@@ -8,6 +8,7 @@ import numpy as np
 
 from .audio import decode, transcribe
 from .common import digest, read, save
+from .ct2 import tags
 
 RATE = 16000
 VERSION = "tempo-1"
@@ -80,6 +81,8 @@ def views(wav, folder, c):
             "silence_gap",
         )
     }
+    if tags(c):
+        controls["backend"] = tags(c)
     gain = {
         k: opts[k] for k in ("frame_seconds", "target_db", "floor_db", "max_gain_db")
     }

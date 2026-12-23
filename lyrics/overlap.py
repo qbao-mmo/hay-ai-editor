@@ -44,6 +44,10 @@ def decode_windows(wav, out, c, *, reuse=None):
         k: c[k]
         for k in ("model", "language", "beam", "device", "min_db", "max_silence")
     }
+    from .ct2 import tags
+
+    if tags(c):
+        settings["backend"] = tags(c)
     identity = [
         VERSION,
         digest(wav),

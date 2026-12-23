@@ -12,7 +12,7 @@ from .sync import evaluate, tokens
 
 
 def records(path):
-    return [json.loads(s) for s in path.read_text().splitlines() if s.strip()]
+    return [json.loads(s) for s in path.read_text(encoding="utf-8").splitlines() if s.strip()]
 
 
 def lyric_id(lines):
@@ -99,10 +99,30 @@ def check_index(index, expected=None):
     return current
 
 
-def benchmark(index, c, *, trial=None, auto_language=False):
+def benchmark(index, c, *, trial=None, auto_language=False, engine=None):
     index_hash = check_index(index)
     excluded = None
     choice_hash = None
+    if trial and engine:
+        raise ValueError("Choose a trial or an engine")
+    if engine:
+        from .engines import engine_config
+
+        # Engines use the original weights, so only earlier recordings and the
+        # development batch need excluding. Keep results apart per engine.
+        c = dict(
+            engine_config(engine),
+            output=str(Path(c["batch"]["output"]) / "engines" / engine / "benchmark"),
+        )
+        batch = Path(C["batch"]["output"])
+        songs = batch / "songs.json"
+        excluded = {
+            key: [] for key in ("recordings", "groups", "mix_pcm", "chunks", "lyrics")
+        }
+        if songs.is_file():
+            for song in read(songs):
+                excluded["recordings"].append(song["id"])
+                excluded["groups"].append(group_id(song["group"]))
     if trial:
         c, excluded, choice_hash = fresh_trial(
             Path(c["batch"]["output"]), trial, Path(c["output"]).expanduser()
@@ -181,7 +201,11 @@ def benchmark(index, c, *, trial=None, auto_language=False):
                 output=str(
                     root / ("evaluation-auto" if auto_language else "evaluation")
                 ),
-                language="auto" if auto_language else language,
+                language="auto"
+                if auto_language
+                else engine
+                if engine in ("vi", "en")
+                else language,
             ),
         )
         fingerprint = pcm_id(folder / "mix.wav")
@@ -234,6 +258,8 @@ def benchmark(index, c, *, trial=None, auto_language=False):
         "input_integrity": integrity,
         "by_language": by_language,
         "trial": trial,
+        "engine": engine,
+        "asr_backend": C.get("asr_backend", "openai"),
         "choice_sha256": choice_hash,
         "beam": c["beam"],
         "prediction_source": "verified_exports",
@@ -265,7 +291,10 @@ def benchmark(index, c, *, trial=None, auto_language=False):
     for item in pairs:
         snapshot(index.parent, item)
     check_index(index, index_hash)
-    save(root / ("benchmark-auto.json" if auto_language else "benchmark.json"), report)
+    name = "benchmark-auto" if auto_language else "benchmark"
+    if engine:
+        name += f"-{index.parent.name}-{index.stem}"
+    save(root / f"{name}.json", report)
     print("input_integrity", integrity)
     if auto_language:
         print("language_detection", report["language_detection"])
@@ -281,5 +310,12 @@ if __name__ == "__main__":
         action="store_true",
         help="Choose the engine without reading the test language into ASR",
     )
+    parser.add_argument("--engine", choices=["vi", "en", "auto"])
     args = parser.parse_args()
-    benchmark(args.index, C, trial=args.trial, auto_language=args.auto_language)
+    benchmark(
+        args.index,
+        C,
+        trial=args.trial,
+        auto_language=args.auto_language,
+        engine=args.engine,
+    )

@@ -72,7 +72,7 @@ def render(title, items):
     return (
         Path(__file__)
         .with_name("differences.html")
-        .read_text()
+        .read_text(encoding="utf-8")
         .replace("SONG_TITLE", esc(title))
         .replace("ERROR_CARDS", "\n".join(cards))
     )
@@ -95,7 +95,7 @@ def build(root, name):
             or digest(d / "vocals.wav") != read(pred / "state.json")[0]
         ):
             raise ValueError("Changed recording or reference")
-        ref = parse((d / "reference.txt").read_text())
+        ref = parse((d / "reference.txt").read_text(encoding="utf-8"))
         meta = read(d / "metadata.json")
         items = differences(
             ref,

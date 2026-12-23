@@ -18,13 +18,20 @@ ENGINE_LABELS = {
 }
 
 
+def venv_python(root):
+    """Project interpreter: bin/python on macOS, Scripts/python.exe on Windows."""
+    if os.name == "nt":
+        return root / ".venv" / "Scripts" / "python.exe"
+    return root / ".venv/bin/python"
+
+
 def available_engines():
     if not os.environ.get("HAY_VOCALS"):
         return {}
     root = Path(os.environ["HAY_VOCALS"])
     try:
-        config = tomllib.loads((root / "config.toml").read_text())
-        if (root / ".venv/bin/python").is_file() and all(
+        config = tomllib.loads((root / "config.toml").read_text(encoding="utf-8"))
+        if venv_python(root).is_file() and all(
             config["engines"][lang] in config["trials"] for lang in ("vi", "en")
         ):
             return ENGINE_LABELS.copy()
@@ -45,10 +52,10 @@ def available_trials():
     if not os.environ.get("HAY_VOCALS"):
         return {}
     root = Path(os.environ["HAY_VOCALS"])
-    if not (root / ".venv/bin/python").is_file():
+    if not venv_python(root).is_file():
         return {}
     try:
-        cfg = tomllib.loads((root / "config.toml").read_text())
+        cfg = tomllib.loads((root / "config.toml").read_text(encoding="utf-8"))
         trials = root / Path(cfg["batch"]["output"]).expanduser() / "trials"
     except (OSError, KeyError, TypeError, ValueError):
         return {}
@@ -60,7 +67,7 @@ def available_trials():
             continue
         trial = trials / name
         try:
-            info = json.loads((trial / "choice.json").read_text())
+            info = json.loads((trial / "choice.json").read_text(encoding="utf-8"))
             if info["model"] != settings["model"]:
                 continue
             winner = info["winner"]
@@ -107,15 +114,15 @@ def pilot_ready(model=PILOT_ID):
         return False
     root = Path(os.environ["HAY_VOCALS"])
     try:
-        cfg = tomllib.loads((root / "config.toml").read_text())
+        cfg = tomllib.loads((root / "config.toml").read_text(encoding="utf-8"))
         trial = root / Path(cfg["batch"]["output"]).expanduser() / "backbone"
-        info = json.loads((trial / "validation.json").read_text())
+        info = json.loads((trial / "validation.json").read_text(encoding="utf-8"))
         with (trial / "best.pt").open("rb") as f:
             return (
                 info["model"] == "medium"
                 and hashlib.file_digest(f, "sha256").hexdigest()
                 == info["adapter_sha256"]
-                and (root / ".venv/bin/python").is_file()
+                and venv_python(root).is_file()
             )
     except (OSError, KeyError, ValueError, TypeError):
         return False
@@ -175,7 +182,8 @@ def run(audio, base, model, language, formats, progress, *, original=None):
     env = os.environ.copy()
     for key in ("PYTHONHOME", "PYTHONPATH", "PIP_TARGET"):
         env.pop(key, None)
-    config = tomllib.loads((root / "config.toml").read_text())
+    env.setdefault("PYTHONUTF8", "1")
+    config = tomllib.loads((root / "config.toml").read_text(encoding="utf-8"))
     if is_experiment(model):
         if not pilot_ready(model):
             raise ValueError(
@@ -198,7 +206,7 @@ def run(audio, base, model, language, formats, progress, *, original=None):
         output = Path(config["output"]).expanduser()
         options = ["--model", model]
     command = [
-        str(root / ".venv/bin/python"),
+        str(venv_python(root)),
         "-m",
         "lyrics",
         "align" if original else "infer",
@@ -212,7 +220,7 @@ def run(audio, base, model, language, formats, progress, *, original=None):
     if original:
         with tempfile.TemporaryDirectory(prefix="hay-reference-") as temp:
             ref = Path(temp) / "reference.txt"
-            ref.write_text(original, encoding="utf-8")
+            ref.write_text(encoding="utf-8", newline="\n", data=original)
             reference_sha = hashlib.sha256(ref.read_bytes()).hexdigest()
             run_backend([*command, "--reference", str(ref)], root, env, progress)
     else:
@@ -220,13 +228,13 @@ def run(audio, base, model, language, formats, progress, *, original=None):
     with open(audio, "rb") as f:
         key = hashlib.file_digest(f, "sha256").hexdigest()[:16]
     folder = root / output / key
-    data = json.loads((folder / "timed.json").read_text())
+    data = json.loads((folder / "timed.json").read_text(encoding="utf-8"))
     if not data["lines"]:
         raise ValueError("Không tìm thấy đoạn hát đủ rõ.")
     export = folder / "blind"
     if original:
         export = folder / "guided" / reference_sha
-        info = json.loads((export / "complete.json").read_text())
+        info = json.loads((export / "complete.json").read_text(encoding="utf-8"))
         if info["kind"] != "reference-aligned" or info["inputs"][2] != reference_sha:
             raise ValueError("Bản căn lời chưa khớp với lời đã nhập.")
         warnings = []
@@ -248,6 +256,7 @@ def run(audio, base, model, language, formats, progress, *, original=None):
                 indent=2,
             ),
             encoding="utf-8",
+            newline="\n",
         )
     outputs = []
     for fmt in formats:
@@ -262,7 +271,7 @@ def run(audio, base, model, language, formats, progress, *, original=None):
         outputs.append(target)
     return (
         outputs,
-        len((export / "lyrics.txt").read_text().splitlines()),
+        len((export / "lyrics.txt").read_text(encoding="utf-8").splitlines()),
         None,
         data["language"],
     )

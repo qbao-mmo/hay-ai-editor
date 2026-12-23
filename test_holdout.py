@@ -28,7 +28,7 @@ class HoldoutIntegrity(unittest.TestCase):
             with wave.open(str(audio), "wb") as stream:
                 stream.setparams((1, 2, 16000, 0, "NONE", ""))
                 stream.writeframes(bytes([n, 0]) * 16000)
-            audio.with_suffix(".txt").write_text("song")
+            audio.with_suffix(".txt").write_text(encoding="utf-8", newline="\n", data="song")
         self.assertEqual(prepare(self.root, self.cfg), 2)
         self.items = records(self.index)
 
@@ -104,7 +104,7 @@ class HoldoutIntegrity(unittest.TestCase):
         from lyrics.provenance import membership
 
         duplicate = self.root / self.items[1]["reference"]
-        duplicate.write_text("[00:00.25] SONG!")
+        duplicate.write_text(encoding="utf-8", newline="\n", data="[00:00.25] SONG!")
         prepare(self.root, self.cfg)
         excluded = dict(membership([]), lyrics=[])
         with (
@@ -194,8 +194,8 @@ class HoldoutIntegrity(unittest.TestCase):
 
     def test_changed_reference_during_preparation_blocks_scoring(self):
         def read_and_change(path):
-            old = path.read_text()
-            path.write_text("updated")
+            old = path.read_text(encoding="utf-8")
+            path.write_text(encoding="utf-8", newline="\n", data="updated")
             return old
 
         with (
@@ -208,7 +208,7 @@ class HoldoutIntegrity(unittest.TestCase):
 
     def test_index_changed_during_run_is_not_published(self):
         def mutate_index(*args):
-            self.index.write_text(self.index.read_text() + "\n")
+            self.index.write_text(encoding="utf-8", newline="\n", data=self.index.read_text(encoding="utf-8") + "\n")
             return self.fake_infer(*args)
 
         with (

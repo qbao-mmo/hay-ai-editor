@@ -17,7 +17,7 @@ from .sync import evaluate, reflow, tokens
 
 def validation_songs(root):
     manifest = [
-        json.loads(s) for s in (root / "manifest.jsonl").read_text().splitlines()
+        json.loads(s) for s in (root / "manifest.jsonl").read_text(encoding="utf-8").splitlines()
     ]
     dev = {row["group"] for row in manifest if row["split"] == "train"}
     val = {row["group"] for row in manifest if row["split"] == "validation"}
@@ -139,7 +139,7 @@ def decode(root, out, c, song, *, reuse=None):
     save(dest / "lines.json", rows)
     if digest(d / "reference.txt") != song["reference_sha256"]:
         raise ValueError("Changed validation reference")
-    truth = parse((d / "reference.txt").read_text())
+    truth = parse((d / "reference.txt").read_text(encoding="utf-8"))
     return {
         "id": song["id"],
         "language": song["language"],

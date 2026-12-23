@@ -107,7 +107,7 @@ class Engines(unittest.TestCase):
             (folder / "alignment").mkdir()
             ref = folder / "reference.txt"
             wav = folder / "vocals.wav"
-            ref.write_text("xin chào")
+            ref.write_text(encoding="utf-8", newline="\n", data="xin chào")
             wav.write_bytes(b"first")
             song = {"language": "vi", "id": "a" * 16, "reference_sha256": digest(ref)}
             with self.assertRaisesRegex(ValueError, "Incomplete"):

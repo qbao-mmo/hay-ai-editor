@@ -69,7 +69,7 @@ def build(root, c):
                 tmp.replace(dest)
                 data.append(
                     {
-                        "audio": str(dest.relative_to(root)),
+                        "audio": dest.relative_to(root).as_posix(),
                         "mix_pcm": mix_pcm,
                         "sha256": digest(dest),
                         "text": norm(r["text"]),

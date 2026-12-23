@@ -37,7 +37,7 @@ class Augment(unittest.TestCase):
                 }
             )
         self.manifest = self.root / "manifest.jsonl"
-        self.manifest.write_text("".join(json.dumps(r) + "\n" for r in self.rows))
+        self.manifest.write_text(encoding="utf-8", newline="\n", data="".join(json.dumps(r) + "\n" for r in self.rows))
 
     def prepare(self):
         return prepare_language(self.root, self.out, "vi", speeds=[0.9, 1.05])

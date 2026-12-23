@@ -20,10 +20,10 @@ def baseline(root, t):
     from .metal import load
 
     torch.set_num_threads(t["threads"])
-    model = load(t["model"], t["device"])
+    model = load(t["model"], t["device"], lean=False)
     scores = []
     with torch.no_grad():
-        for s in (root / "manifest.jsonl").read_text().splitlines():
+        for s in (root / "manifest.jsonl").read_text(encoding="utf-8").splitlines():
             row = json.loads(s)
             if row["split"] != "validation":
                 continue
@@ -52,7 +52,7 @@ def prepare(root, alt):
     target = alt / "manifest.jsonl"
     if target.exists() and digest(manifest) != digest(target):
         raise ValueError("Use a fresh trial directory for new data")
-    for line in manifest.read_text().splitlines():
+    for line in manifest.read_text(encoding="utf-8").splitlines():
         row = json.loads(line)
         chunk = Path(row["audio"])
         if (
@@ -74,7 +74,7 @@ def backbone_trial(root, name=None):
     alt, settings = trial_spec(root, name)
     prepare(root, alt)
     manifest = alt / "manifest.jsonl"
-    membership([json.loads(s) for s in manifest.read_text().splitlines()], alt)
+    membership([json.loads(s) for s in manifest.read_text(encoding="utf-8").splitlines()], alt)
     cache = alt / "baseline.json"
     identity = [
         digest(manifest),

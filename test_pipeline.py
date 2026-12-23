@@ -53,7 +53,7 @@ class Pipeline(unittest.TestCase):
         ]
         self.assertEqual(evaluate(rows, hyp, 0.5)["line_hits"], 0.5)
         export(self.root, hyp)
-        self.assertIn("00:00:01,200", (self.root / "lyrics.srt").read_text())
+        self.assertIn("00:00:01,200", (self.root / "lyrics.srt").read_text(encoding="utf-8"))
 
     def test_timing_errors_use_matched_words_only(self):
         ref = parse("[00:01]một\n[00:02]hai\n[00:04]ba")
@@ -110,7 +110,7 @@ class Pipeline(unittest.TestCase):
         p = self.root / "a.wav"
         silence(p)
         side = p.with_suffix(".lrc")
-        side.write_text("[00:00]Xin chào")
+        side.write_text(encoding="utf-8", newline="\n", data="[00:00]Xin chào")
         d = process(p, "pair", c=self.c)
         with patch("lyrics.__main__.ingest", side_effect=AssertionError):
             process(p, "pair", c=self.c)
@@ -121,12 +121,12 @@ class Pipeline(unittest.TestCase):
         approve(d, "song", "vi", C)
         build(d.parent, C)
         self.assertEqual(
-            json.loads((d.parent / "manifest.jsonl").read_text())["text"], "xin chào"
+            json.loads((d.parent / "manifest.jsonl").read_text(encoding="utf-8"))["text"], "xin chào"
         )
-        side.write_text("[00:00]subscribe")
+        side.write_text(encoding="utf-8", newline="\n", data="[00:00]subscribe")
         process(p, "pair", c=self.c)
         build(d.parent, C)
-        self.assertFalse((d.parent / "manifest.jsonl").read_text())
+        self.assertFalse((d.parent / "manifest.jsonl").read_text(encoding="utf-8"))
         with self.assertRaises(ValueError):
             approve(d, "song", "vi", C)
 
@@ -194,8 +194,8 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(select_language(meta, C), "vi")
         self.assertEqual(select_language(meta, dict(C, language="en")), "en")
         p = self.root / meta["name"]
-        p.with_suffix(".lrc").write_text("[00:00]Subscribe")
-        p.with_suffix(".txt").write_text("Người ơi")
+        p.with_suffix(".lrc").write_text(encoding="utf-8", newline="\n", data="[00:00]Subscribe")
+        p.with_suffix(".txt").write_text(encoding="utf-8", newline="\n", data="Người ơi")
         self.assertEqual(discover(p, meta, C, False)["lines"][0]["text"], "Người ơi")
 
     def test_blind_reuse(self):
@@ -216,7 +216,7 @@ class Pipeline(unittest.TestCase):
             self.assertEqual(isolate.call_count, 1)
             self.assertEqual(transcribe.call_count, 2)
             self.assertEqual(read(d / "asr.json")["lines"], [])
-            self.assertEqual((d / "blind/lyrics.srt").read_text().strip(), "")
+            self.assertEqual((d / "blind/lyrics.srt").read_text(encoding="utf-8").strip(), "")
 
     def test_reference_order_and_unmatched(self):
         from lyrics.reference import match
@@ -267,7 +267,7 @@ class Pipeline(unittest.TestCase):
             self.root / "aligned.json",
             [{"start": 1, "end": 2, "text": "a </script> b"}],
         )
-        source = page(self.root, "synced", C).read_text()
+        source = page(self.root, "synced", C).read_text(encoding="utf-8")
         self.assertIn("Title &lt;demo&gt;", source)
         self.assertEqual(source.count("</script>"), 1)
 
@@ -333,8 +333,8 @@ class Pipeline(unittest.TestCase):
         index = self.root / "holdout.jsonl"
         records = []
         for name, words in [("first", "một hai ba"), ("second", "bốn")]:
-            (self.root / name).write_text(name)
-            (self.root / (name + ".txt")).write_text(words)
+            (self.root / name).write_text(encoding="utf-8", newline="\n", data=name)
+            (self.root / (name + ".txt")).write_text(encoding="utf-8", newline="\n", data=words)
             records.append(
                 json.dumps({"audio": name, "reference": name + ".txt", "group": name})
             )
@@ -376,7 +376,7 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(summary["exact_songs"], 1)
         self.assertFalse(summary["all_words_correct"])
         self.assertNotIn("line_hits", summary)
-        (self.root / "first.txt").write_text("[00:00.1]một hai ba")
+        (self.root / "first.txt").write_text(encoding="utf-8", newline="\n", data="[00:00.1]một hai ba")
         save(
             index,
             "\n".join(
@@ -391,7 +391,7 @@ class Pipeline(unittest.TestCase):
             self.assertEqual(result["summary"]["hits"], 1)
             self.assertEqual(result["by_language"]["vi"]["word_score"], 1)
             self.assertNotIn("line_hits", result["by_language"]["en"])
-            (self.root / "first.txt").write_text("[00:01.1]một hai ba")
+            (self.root / "first.txt").write_text(encoding="utf-8", newline="\n", data="[00:01.1]một hai ba")
             with self.assertRaisesRegex(ValueError, "outside recording"):
                 benchmark(index, self.c)
 
@@ -492,8 +492,8 @@ class Pipeline(unittest.TestCase):
         silence(vi / "Bài hát.wav")
         with self.assertRaisesRegex(ValueError, "Thiếu lời"):
             prepare(self.root, C)
-        (vi / "Bài hát.txt").write_text("Một câu")
-        (vi / "Bài hát.lrc").write_text("[00:00.10]Một câu")
+        (vi / "Bài hát.txt").write_text(encoding="utf-8", newline="\n", data="Một câu")
+        (vi / "Bài hát.lrc").write_text(encoding="utf-8", newline="\n", data="[00:00.10]Một câu")
         self.assertEqual(prepare(self.root, C), 1)
         row = read(self.root / "test.jsonl")
         self.assertEqual(row["reference"], "vi/Bài hát.lrc")
@@ -592,7 +592,7 @@ class Pipeline(unittest.TestCase):
 
         save(self.root / "metadata.json", {"title": "Song"})
         save(self.root / "reference.txt", "câu một\n\ncâu hai\n")
-        source = page(self.root, "document", C).read_text()
+        source = page(self.root, "document", C).read_text(encoding="utf-8")
         rows = json.loads(source.split("const rows=", 1)[1].split(";\n", 1)[0])
         self.assertEqual([r["text"] for r in rows], ["câu một", "câu hai"])
         self.assertTrue(all(r["start"] is None and r["end"] is None for r in rows))
@@ -644,7 +644,7 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(len(first["parts"]), 2)
         self.assertTrue(first["draft"] and first["review_required"])
         self.assertEqual(
-            (folder / "recheck/draft.txt").read_text(), "one two three\nfour five six\n"
+            (folder / "recheck/draft.txt").read_text(encoding="utf-8"), "one two three\nfour five six\n"
         )
         with (
             patch("lyrics.recheck.search", side_effect=AssertionError),
@@ -662,7 +662,7 @@ class Pipeline(unittest.TestCase):
         self.assertEqual([r["line"] for r in aligned], [1, 2])
         self.assertFalse((folder / "approved.json").exists())
         self.assertFalse((folder / "aligned.json").exists())
-        self.assertEqual((folder / "reference.txt").read_text(), "original")
+        self.assertEqual((folder / "reference.txt").read_text(encoding="utf-8"), "original")
         save(
             folder / "timed.json",
             {"language": "en", "lines": [dict(rows[0], text="another unrelated song")]},
@@ -1015,12 +1015,12 @@ class Pipeline(unittest.TestCase):
             ("words.lrc", "00:00.35", "00:00.01"),
         ]:
             f = folder / f"lyrics.{ext}"
-            original = f.read_text()
-            f.write_text(original.replace(before, after))
+            original = f.read_text(encoding="utf-8")
+            f.write_text(encoding="utf-8", newline="\n", data=original.replace(before, after))
             with self.assertRaises(ValueError):
                 check(folder, wav)
             self.assertFalse((folder / "export-check.json").exists())
-            f.write_text(original)
+            f.write_text(encoding="utf-8", newline="\n", data=original)
         export(folder, [])
         self.assertEqual(check(folder, wav), [])
 
@@ -1075,8 +1075,8 @@ class Pipeline(unittest.TestCase):
     def test_editor_bridge_matches_integration(self):
         root = Path(__file__).resolve().parent
         self.assertEqual(
-            (root / "integration/vocal_bridge.py").read_text(),
-            (root / "editor/haybros/vocal_bridge.py").read_text(),
+            (root / "integration/vocal_bridge.py").read_text(encoding="utf-8"),
+            (root / "editor/haybros/vocal_bridge.py").read_text(encoding="utf-8"),
         )
 
     def test_editor_lists_only_valid_local_trials(self):
@@ -1086,14 +1086,15 @@ class Pipeline(unittest.TestCase):
             available_trials,
             is_experiment,
             pilot_ready,
+            venv_python,
         )
         from lyrics.common import digest
 
         self.assertFalse(is_experiment("trial:../other"))
         self.assertFalse(is_experiment("trial:"))
         self.assertTrue(is_experiment("trial:large_v3"))
-        (self.root / ".venv/bin").mkdir(parents=True)
-        (self.root / ".venv/bin/python").touch()
+        venv_python(self.root).parent.mkdir(parents=True)
+        venv_python(self.root).touch()
         save(
             self.root / "config.toml",
             '[batch]\noutput="output"\n[trials.demo]\nmodel="small"\n',
@@ -1143,7 +1144,7 @@ class Pipeline(unittest.TestCase):
         write_song("Đêm về")
         process(audio, "pair", c=self.c)
         self.assertEqual(read(d / "pair.json")["lines"], parse("Đêm về"))
-        (self.root / "Lưu niên.lrc").write_text("[00:00.12]Lời đã căn")
+        (self.root / "Lưu niên.lrc").write_text(encoding="utf-8", newline="\n", data="[00:00.12]Lời đã căn")
         process(audio, "pair", c=self.c)
         self.assertEqual(read(d / "pair.json")["lines"][0]["start"], 0.12)
 
@@ -1164,7 +1165,7 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(prepare(self.root, C), 1)
         self.assertEqual(read(self.root / "test.jsonl")["reference"], "en/Track.docx")
         path.write_bytes(b"damaged")
-        audio.with_suffix(".txt").write_text("local words")
+        audio.with_suffix(".txt").write_text(encoding="utf-8", newline="\n", data="local words")
         result = discover(
             audio, {"title": "Track", "name": "Track.wav", "duration": 1}, C, False
         )

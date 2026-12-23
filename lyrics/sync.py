@@ -74,7 +74,7 @@ def align(path, ref, asr, c, *, samples=None):
     from .audio import configured, decode
 
     torch.set_num_threads(c["threads"])
-    model = configured(c)
+    model = configured(c, torch_only=True)
     tok = get_tokenizer(
         model.is_multilingual,
         language=asr["language"],
@@ -223,6 +223,19 @@ def export(folder, rows):
         save(folder / ("lyrics." + ext), "\n".join(lines) + "\n")
 
 
+# Stored with results that bake line breaks in (chorus repair runs after reflow).
+REFLOW_VERSION = "capital-cue-v1"
+
+
+def opens_line(word):
+    """Whisper capitalises the first word of a sung phrase, often without
+    punctuation in Vietnamese. English "I" is always upper case, so skip it."""
+    w = word.strip().lstrip("\"'(“‘")
+    if not w or not w[0].isupper():
+        return False
+    return w not in ("I",) and not w.startswith(("I'", "I’"))
+
+
 def reflow(rows, c):
     """Balance karaoke line lengths using word gaps, punctuation and duration."""
     words = [w for row in rows for w in row["words"] if w["word"].strip()]
@@ -241,7 +254,13 @@ def reflow(rows, c):
                 words[j - 1]["word"].rstrip().endswith((".", "?", "!", ",", "…"))
             )
             penalty = ((j - i) / limit - 0.75) ** 2 + (
-                0.0 if pause else 0.12 if punctuation else 0.34
+                0.0
+                if pause
+                else 0.06
+                if j < n and opens_line(words[j]["word"])
+                else 0.12
+                if punctuation
+                else 0.34
             )
             if cost[j] + penalty < cost[i]:
                 cost[i] = cost[j] + penalty

@@ -57,8 +57,8 @@ def prepare(folder, c):
             item = snapshot(
                 folder,
                 {
-                    "audio": str(audio.relative_to(folder)),
-                    "reference": str(ref.relative_to(folder)),
+                    "audio": audio.relative_to(folder).as_posix(),
+                    "reference": ref.relative_to(folder).as_posix(),
                     "language": language,
                     "group": norm(audio.stem),
                 },

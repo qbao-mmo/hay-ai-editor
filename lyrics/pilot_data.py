@@ -131,7 +131,7 @@ def generate(root, c, partial=False):
         if partial and not (d / "alignment/complete.json").exists():
             continue
         hyp = checked_alignment(d, row)
-        lines = parse((d / "reference.txt").read_text())
+        lines = parse((d / "reference.txt").read_text(encoding="utf-8"))
         score = evaluate(lines, hyp, C["tolerance"])
         rows = anchors(lines, hyp, c)
         used = {i for r in rows for i in range(r["lines"][0], r["lines"][1] + 1)}
@@ -191,7 +191,7 @@ def generate(root, c, partial=False):
                 data.append(
                     dict(
                         r,
-                        audio=str(dst.relative_to(root)),
+                        audio=dst.relative_to(root).as_posix(),
                         sha256=digest(dst),
                         mix_pcm=mix,
                         group=row["group"],

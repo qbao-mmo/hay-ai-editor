@@ -65,7 +65,7 @@ class IngestTests(unittest.TestCase):
         ):
             with self.subTest(tag=tag), self.assertRaises(ValueError):
                 parse(tag + "hello")
-        self.lrc.write_text("No line timestamps")
+        self.lrc.write_text(encoding="utf-8", newline="\n", data="No line timestamps")
         self.assertIn("timing", discover(self.audio, self.meta, C, False)["flags"])
 
     def test_malformed_synced_variants_fall_back_to_plain(self):
@@ -75,14 +75,14 @@ class IngestTests(unittest.TestCase):
                 self.assertEqual(result["lines"], parse("right words"))
                 self.assertTrue(result["errors"])
                 self.assertFalse(result["flags"])
-        self.lrc.write_text("[00:60]bad")
-        self.local.write_text("local words")
+        self.lrc.write_text(encoding="utf-8", newline="\n", data="[00:60]bad")
+        self.local.write_text(encoding="utf-8", newline="\n", data="local words")
         result = discover(self.audio, self.meta, C, False)
         self.assertEqual(result["source"], str(self.local))
         self.assertTrue(result["errors"])
 
     def test_remote_metadata_cannot_override_conflicting_local(self):
-        self.local.write_text("Mùa hè năm ấy")
+        self.local.write_text(encoding="utf-8", newline="\n", data="Mùa hè năm ấy")
         result = self.find(syncedLyrics="[00:01]entirely different lyrics")
         self.assertEqual(result["source"], str(self.local))
         self.assertIn("source conflict", result["flags"])
@@ -91,7 +91,7 @@ class IngestTests(unittest.TestCase):
         self.assertEqual(result["conflicts"][0]["similarity"], 0)
 
     def test_second_search_can_supply_compatible_synced_words(self):
-        self.local.write_text("Mùa hè\nnăm ấy")
+        self.local.write_text(encoding="utf-8", newline="\n", data="Mùa hè\nnăm ấy")
         first = dict(self.item, syncedLyrics="[00:01]wrong")
         second = dict(self.item, id=2, syncedLyrics="[00:09]MÙA HÈ, năm ấy!")
         with patch("lyrics.ingest.search", side_effect=[[first], [second]]):
@@ -104,15 +104,15 @@ class IngestTests(unittest.TestCase):
     def test_inconsistent_synced_and_plain_sources_require_review(self):
         result = self.find(syncedLyrics="[00:02]hello", plainLyrics="goodbye")
         self.assertIn("source conflict", result["flags"])
-        self.local.write_text("goodbye")
-        self.lrc.write_text("[00:02]hello")
+        self.local.write_text(encoding="utf-8", newline="\n", data="goodbye")
+        self.lrc.write_text(encoding="utf-8", newline="\n", data="[00:02]hello")
         with patch("lyrics.ingest.search", side_effect=AssertionError):
             result = discover(self.audio, self.meta, C, True)
         self.assertIn("source conflict", result["flags"])
         self.assertEqual(result["source"], str(self.lrc))
 
     def test_threshold_uses_normalized_words(self):
-        self.local.write_text("Xin chào em")
+        self.local.write_text(encoding="utf-8", newline="\n", data="Xin chào em")
         item = dict(self.item, syncedLyrics="[00:02]xin chào anh")
         with patch("lyrics.ingest.search", return_value=[item]):
             allowed = discover(self.audio, self.meta, dict(C, min_similarity=0.6), True)

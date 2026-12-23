@@ -62,7 +62,7 @@ def captions(rows, *, previous=False, flagged=()):
 
 
 def package(output, tracks, *, compare=None):
-    template = Path(__file__).with_name("listen.html").read_text()
+    template = Path(__file__).with_name("listen.html").read_text(encoding="utf-8")
     links = []
     if output.exists():
         raise FileExistsError(output)

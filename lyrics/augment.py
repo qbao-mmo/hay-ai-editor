@@ -64,7 +64,7 @@ def variant(root, row, speed):
     # start and end remain source coordinates. The learner reads the complete clip.
     return dict(
         row,
-        audio=str(dest.relative_to(root)),
+        audio=dest.relative_to(root).as_posix(),
         sha256=digest(dest),
         source_audio=row["audio"],
         speed=speed,

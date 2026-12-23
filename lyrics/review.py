@@ -13,7 +13,7 @@ def build(folder, source, c):
         # Leave timing completely blank for independent human annotation.
         rows = [
             {"text": line, "start": None, "end": None}
-            for line in (folder / "reference.txt").read_text().splitlines()
+            for line in (folder / "reference.txt").read_text(encoding="utf-8").splitlines()
             if line.strip()
         ]
     elif source == "blind":
@@ -36,7 +36,7 @@ def build(folder, source, c):
         }
         for r in rows
     ]
-    template = Path(__file__).with_name("review.html").read_text()
+    template = Path(__file__).with_name("review.html").read_text(encoding="utf-8")
     target = folder / f"review-{source}.html"
     save(
         target,
